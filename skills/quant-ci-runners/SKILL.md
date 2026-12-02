@@ -29,12 +29,21 @@ Create and manage pools under **Cloud → CI runners → Pools**.
 | Medium | 4 | 4 vCPU, 14 GiB memory | Sized for 75 GB per job, shared by the jobs on the machine |
 | Large | 8 | 4 vCPU, 14 GiB memory | Sized for 75 GB per job, shared by the jobs on the machine |
 
-- A pool has a fixed monthly price (shown on the create form) and a fixed maximum: jobs above the
-  concurrent-job limit wait in GitHub's queue, they never add cost. The dashboard shows an alert
-  when the pool is at capacity or jobs wait too long, with a link to upsize.
+- **Price.** Each tier has a monthly price that includes VM-hours: 200 (Small), 275 (Medium),
+  500 (Large). Each VM-hour over the included hours is charged at the tier's rate. The create
+  form shows the prices. Extra VM-hours are charged from January 2027; until then the usage page
+  shows them as an estimate only.
+- **A VM-hour** is one runner machine in service for one hour, on either architecture (each
+  machine runs up to 2 jobs). Machine start-up time and stopped machines do not count. A pool
+  that exists for part of a month gets that part of the price and of the included VM-hours.
+- A pool has a fixed maximum: jobs above the concurrent-job limit wait in GitHub's queue. The
+  dashboard shows an alert when the pool is at capacity or jobs wait too long, with a link to
+  upsize, and at 80% and 100% of the included VM-hours. Jobs keep running; Quant never stops a
+  pool because of its usage.
 - Choose one or both architectures: `arm64` and `x64`. Both are in the same price.
-- Machines start when jobs arrive and stop when the pool is idle. The first job after an idle
-  period waits about one minute for a machine.
+- Machines start when jobs arrive. Each machine stops when it has had no job for the pool's idle
+  timeout (default 5 minutes). The first job after an idle period waits about one minute for a
+  machine. A warm machine in business hours counts as VM-hours.
 - **Public repositories.** A pool runs jobs of public repositories only when Quant has enabled
   that for the pool. Otherwise the job is refused before its first step. Contact Quant support to
   enable a pool for public repositories.
