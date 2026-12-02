@@ -269,8 +269,8 @@ The cloud role trusts the token's `sub` claim. Get the trust right:
   deployment branches (for example `main` only) and, for production, required reviewers. If a
   workflow names an environment that does not exist, GitHub creates it with no rules, and the
   role then trusts a job from any branch.
-- **Check the audience.** AWS expects `aud` = `sts.amazonaws.com`, the default of
-  `aws-actions/configure-aws-credentials`.
+- **Check the audience.** Keep the default `aud` of `aws-actions/configure-aws-credentials`, which
+  is the value AWS expects. A custom audience must match the identity provider in AWS.
 - To stop repository administrators from skipping a production approval, set
   `can_admins_bypass` to `false` on that environment.
 
