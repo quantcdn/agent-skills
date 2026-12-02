@@ -61,3 +61,5 @@ Exactly one primary skill per prompt.
 | My WordPress plugin says Unable to connect to local webserver when I push to Quant. | quant-cms-integrations |
 | Drupal on Quant Cloud says the provided host name is not valid for this server. | quant-cms-integrations |
 | An AI tool call in our org returns pending_approval. Where do I approve it? | quant-ai |
+| How do I set up a Content Security Policy on my Quant project with the Security > CSP page, in report-only mode first? | quant-csp |
+| The CSP Violations tab is full of reports from a browser translate extension. How do I ignore them? | quant-csp |
