@@ -1,6 +1,6 @@
 ---
 name: quant-security-best-practice
-description: Use when hardening a site or app on QuantCDN or QuantGov, answering a security review or questionnaire ("are we behind a WAF?", "can the origin be reached directly?"), or preparing for the next critical CVE. Covers static-first delivery (serve static, proxy only the paths that need an app), Origin Protection on Quant Cloud containers (`originProtection`, IP allow list, redirect for denied requests), the WAF rollout (report mode, read the WAF log, `allow_rules`, then block mode, rate limits), scoped bot challenge and geo/IP/ASN rules, security response headers (HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, frame options), Content Security Policy with ScriptAttest (report-only first, then enforce), protecting editorial and preview hosts, project token hygiene and rotation, a break-glass runbook that cuts a static site off from its CMS, and why not to put another CDN or WAF in front of Quant. Also use when the WAF log is empty, an attack returned 200, or a CSP breaks the site.
+description: Use when hardening a site or app on QuantCDN or QuantGov, answering a security review or questionnaire ("are we behind a WAF?", "can the origin be reached directly?"), or preparing for the next critical CVE. Covers static-first delivery (serve static, proxy only the paths that need an app), Origin Protection on Quant Cloud containers (`originProtection`, IP allow list, redirect for denied requests), the WAF rollout (report mode, read the WAF log, `allow_rules`, then block mode, rate limits), scoped bot challenge and geo/IP/ASN rules, security response headers (HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, frame options), Content Security Policy with Security > CSP (report-only first, then enforce), protecting editorial and preview hosts, project token hygiene and rotation, a break-glass runbook that cuts a static site off from its CMS, and why not to put another CDN or WAF in front of Quant. Also use when the WAF log is empty, an attack returned 200, or a CSP breaks the site.
 ---
 
 # Security best practice on Quant
@@ -13,8 +13,9 @@ field-level detail for rules and the WAF is in `quant-rules-and-routing`. For co
 
 Both platforms: QuantCDN (`https://dashboard.quantcdn.io`) and QuantGov (`https://dash.quantgov.cloud`).
 The controls are the same on both. Only the host you call changes. Checked 2026-10-31 against the
-dashboard, the dashboard API (`/api/v2`, `/api/v3`), `@quantcdn/quant-cli` 7.0.2,
-`@quantcdn/quant-cloud-cli` 0.7.2 and ScriptAttest (`https://scriptattest.com`).
+dashboard, the dashboard API (`/api/v2`, `/api/v3`), `@quantcdn/quant-cli` 7.0.2 and
+`@quantcdn/quant-cloud-cli` 0.7.2. The Content Security Policy section was checked 2026-12-02
+against the dashboard.
 
 ## Hardening checklist
 
@@ -25,7 +26,7 @@ Work through the list in this order. Each item links to its section.
 3. [WAF](#waf-report-then-block) on every proxy rule that reaches an app: report, review, block.
 4. [Bot and abuse rules](#bot-and-abuse-rules), scoped to the traffic you mean.
 5. [Security headers](#security-headers) on the project.
-6. [Content Security Policy](#content-security-policy-with-scriptattest) with ScriptAttest.
+6. [Content Security Policy](#content-security-policy) with **Security** > **CSP**.
 7. [Editorial and preview hosts](#editorial-and-preview-hosts): password, 2FA, Origin Protection.
 8. [Tokens](#tokens): no tokens in git; rotate after any exposure.
 9. A [break-glass runbook](#break-glass-runbook), written and tested before you need it.
@@ -113,31 +114,29 @@ rule (`quant-rules-and-routing`).
 
 Check the result with `curl -sI https://<domain>/` after the change has propagated.
 
-## Content Security Policy with ScriptAttest
+## Content Security Policy
 
 A CSP tells the browser which scripts, styles and connections a page may use, so an injected
 script cannot run. A hand-written CSP is hard to keep correct as tags and vendors change.
-ScriptAttest (`https://scriptattest.com`, by QuantCDN) builds and maintains the policy and writes
-it into the Quant project for you.
+**Security** > **CSP** on the project in the dashboard builds and maintains the policy and writes
+it to the project. It replaces ScriptAttest, which is now part of the Quant dashboard. It is
+available on selected plans. For the detail, load `quant-csp`.
 
-1. Sign up at `https://scriptattest.com` and add the site.
-2. Run a discovery scan. ScriptAttest visits the pages and lists every external script, style,
-   font and connection. Approve or reject each source (by domain, or by hash for inline code).
-3. Generate the policy. Run a validation scan to test it against the live site.
-4. In the site's CSP tab, choose **Link QuantCDN Project**. Choose QuantCDN or QuantGov, sign in to
-   the dashboard, and choose the organisation and project. You do not paste a token.
-5. Publish the policy in **report-only** mode. ScriptAttest writes
-   `Content-Security-Policy-Report-Only` and `Reporting-Endpoints` into the project's custom
-   headers and keeps your other custom headers. Browsers send violation reports to ScriptAttest.
-6. Read the violation reports for at least 24 to 48 hours of normal traffic. Approve the sources
-   that are legitimate.
-7. Switch the policy to **enforcing**. ScriptAttest replaces the report-only header with
-   `Content-Security-Policy`. Later publishes deploy to the project automatically.
+1. Open the project, **Security** > **CSP**. Scan the pages, then approve or deny each source.
+   If the site already serves a CSP, import it as version 1.
+2. Generate the policy. Validate it until no violations remain.
+3. Deploy in **report-only** mode. Quant writes `Content-Security-Policy-Report-Only` and
+   `Reporting-Endpoints` to the project and keeps your other custom headers.
+4. Read the **Violations** tab for at least 24 to 48 hours of normal traffic. Approve the sources
+   the site needs. Ignore the reports that browser tools cause (see `quant-csp`).
+5. Switch the policy to **enforcing** and deploy. Quant replaces the report-only header with
+   `Content-Security-Policy`.
 
-ScriptAttest also records a fingerprint of each script, alerts you when a script changes from its
-approved baseline, and gives Subresource Integrity (SRI) hashes for scripts that do not change.
-Do not also set a CSP by hand in **Custom headers** or in a `<meta>` tag, because the browser
-applies every policy it receives and a resource must pass all of them.
+The page also records a baseline of each script, reports added, removed and changed scripts, and
+gives Subresource Integrity (SRI) values. After a deploy the CSP page owns the CSP header names:
+the **Custom headers** page shows them read-only and the custom headers API does not change them.
+Do not also set a CSP in a `<meta>` tag, because the browser applies every policy it receives and
+a resource must pass all of them.
 
 ## Editorial and preview hosts
 
@@ -196,8 +195,8 @@ you change DNS.
 | An attack request got 200 | The WAF is in report mode | Review the log, add `allow_rules`, switch to block |
 | Real users get 403 after you switch to block | A WAF rule matches normal requests | Find the rule ID in the `Quant-Waf-Rule` header or the log; add it to `allow_rules` |
 | The origin domain still answers directly | Origin Protection is off for that container, or the caller is on the IP allow list | Turn it on for each container; review the allow list |
-| The site loses styles or scripts after the CSP is enforced | A source is missing from the policy | Go back to report-only, approve the source in ScriptAttest, enforce again |
-| Two CSPs, and the site breaks in a way the ScriptAttest policy does not explain | A CSP also set by hand in custom headers or a `<meta>` tag | Remove the manual policy; let ScriptAttest manage the header |
+| The site loses styles or scripts after the CSP is enforced | A source is missing from the policy | Go back to report-only, approve the source on the **Violations** tab of **Security** > **CSP**, enforce again (see `quant-csp`) |
+| Two CSPs, and the site breaks in a way the deployed policy does not explain | A CSP also set in a `<meta>` tag or sent by the origin | Remove the other policy, or import it; let **Security** > **CSP** manage the header |
 | Australian visitors get a bot challenge | An unscoped `robot_challenge`, or a mode field set to `any` | Scope it; see `quant-rules-and-routing` |
 | Geo or IP rules act on the wrong country or address | Another CDN in front of Quant | Remove it, or contact Quant support |
 
@@ -208,9 +207,8 @@ you change DNS.
 - Security headers and CSP: https://docs.quantcdn.io/guides/improve-security-headers/
 - Configure the WAF: https://docs.quantcdn.io/guides/security/configure-waf/
 - WAF on a proxy rule: https://docs.quantcdn.io/dashboard/page-rules-waf/
-- ScriptAttest documentation: https://scriptattest.com/docs
-- ScriptAttest pricing: https://scriptattest.com/pricing
-- Related skills: `quant-rules-and-routing`, `quant-cloud-apps`, `quant-static-sites`,
+- Content Security Policy (Security > CSP): https://docs.quantcdn.io/security/csp/overview/
+- Related skills: `quant-csp`, `quant-rules-and-routing`, `quant-cloud-apps`, `quant-static-sites`,
   `quant-cms-integrations`, `qc-cli`, `quant-cli`, `quant-platform`
 
 <!-- checked against npm:@quantcdn/quant-cli 7.0.2 -->
