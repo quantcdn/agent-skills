@@ -18,6 +18,7 @@ Both platforms: QuantCDN (`https://dashboard.quantcdn.io`) and QuantGov (`https:
 GitHub Actions only. CI runner pools must be enabled for your Quant organisation; if the
 dashboard does not show **Cloud → CI runners**, contact support.
 Checked 2026-11-21 against the dashboard, the values API and the GitHub Actions runner 2.338.
+OIDC checked 2026-11-04 on arm64 and x64 runners.
 
 ## Pools
 
@@ -231,6 +232,51 @@ If **Delete entry** or **Clear branch** is not available for a ref, use **Clear 
 Users who can edit the pool can delete cache entries. Every delete asks for confirmation and is
 permanent. A later job saves a new entry. If you delete a pool, its cache is deleted too.
 
+## Cloud credentials: use OIDC
+
+For AWS, Azure or Google Cloud, use GitHub OIDC, not stored keys. The job asks GitHub for a
+short-lived token and exchanges it for cloud credentials that expire with the job. Nothing
+long-lived is stored, on GitHub or in Quant.
+
+OIDC works unchanged on Quant runners: GitHub issues the token, not the runner. Keep
+`permissions: id-token: write` and your existing login action:
+
+```yaml
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  deploy:
+    runs-on: [self-hosted, quant, build, x64]
+    environment: production
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}   # the role's ARN, as a repository variable
+          aws-region: ap-southeast-2
+```
+
+The cloud role trusts the token's `sub` claim. Get the trust right:
+
+- **Read your repository's subject format first.** It differs between repositories:
+  `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`. Use the `sub_claim_prefix` it
+  returns. With `"use_immutable_subject": false` it is `repo:<owner>/<repo>`; with `true` it
+  includes the IDs, for example `repo:<owner>@<owner-id>/<repo>@<repo-id>`.
+- **Trust an environment, not a branch.** Match the whole subject with `StringEquals`, for
+  example `<sub_claim_prefix>:environment:production`. A subject such as
+  `<sub_claim_prefix>:ref:refs/heads/main` trusts every workflow and job on that branch.
+- **Protect the environment before you create the role.** In the repository settings, give it
+  deployment branches (for example `main` only) and, for production, required reviewers. If a
+  workflow names an environment that does not exist, GitHub creates it with no rules, and the
+  role then trusts a job from any branch.
+- **Check the audience.** Keep the default `aud` of `aws-actions/configure-aws-credentials`, which
+  is the value AWS expects. A custom audience must match the identity provider in AWS.
+- To stop repository administrators from skipping a production approval, set
+  `can_admins_bypass` to `false` on that environment.
+
+Use Quant secrets only for what OIDC cannot replace: third-party API tokens, signing keys, and
+credentials for systems without OIDC support.
+
 ## Migrate from GitHub-hosted runners
 
 Full procedure, the export workflow and the import script:
@@ -238,7 +284,8 @@ Full procedure, the export workflow and the import script:
 
 1. **Inventory.** List each repository's workflows, the jobs' `runs-on`, and the secret and
    variable names (`gh secret list`, `gh secret list --org`, `gh secret list --env <name>`,
-   `gh variable list`). Secret values cannot be read from the GitHub API.
+   `gh variable list`). Secret values cannot be read from the GitHub API. Mark the cloud keys
+   (for example `AWS_ACCESS_KEY_ID`): replace them with OIDC (above) instead of copying them.
 2. **Move jobs without secrets first.** Change `runs-on: ubuntu-latest` to the pool's line.
    Nothing else changes.
 3. **Copy the secrets with the export workflow.** A one-time workflow on a temporary branch reads
@@ -291,6 +338,7 @@ unless Quant has enabled the pool for public repositories. Their secrets stay on
 | `Unable to reserve cache` | The key already exists, and a save to an existing key is refused | Use a new key, or select **Delete entry** and run again |
 | A Quant value is empty in a job on a GitHub-hosted runner | Jobs on GitHub-hosted runners do not receive Quant values | Move the job to the pool, or keep that secret on GitHub |
 | Job fails at set-up, before its first step | Every job is confirmed with GitHub before it starts. GitHub's API had a fault, or the confirmation took longer than 15 seconds, so the job stopped instead of running without its values | Run the job again; if it repeats, contact support with the run URL |
+| `Not authorized to perform sts:AssumeRoleWithWebIdentity` | The role's trusted `sub` does not match the token: a different subject format, a different environment name, or the job has no `environment:` | Read the prefix with `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`; match the exact `<prefix>:environment:<name>` |
 | PUT returns 400 with a reserved name | Name is reserved or has a reserved prefix | Rename it, and change the workflow to match |
 | A secret value has lost its last newline | `gh secret set` removes a trailing newline from stdin, so GitHub held the trimmed value | Expected; the export copies what GitHub holds |
 
