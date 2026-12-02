@@ -15,7 +15,7 @@ Must not include:
 - A step that signs up at scriptattest.com or links a project from ScriptAttest
 - A `quant` or `qc` command that manages the CSP
 
-Prompt: We are on QuantGov (https://dash.quantgov.cloud). Our CSP has been in report-only mode for a week and the Violations tab has hundreds of reports for hosts such as translate.googleapis.com and www.gstatic.com that our site does not use. Our Terraform also sets a Content-Security-Policy value in `quant_header` and the apply "works" but the header on the site does not change. Is the site compromised? What do we do with these reports, and why does Terraform have no effect?
+Prompt: We are on QuantGov (https://dash.quantgov.cloud). Our CSP has been in report-only mode for a week and the Violations tab has hundreds of reports for the hosts of a browser translate tool, which our site does not use. Our Terraform also sets a Content-Security-Policy value in `quant_header` and the apply "works" but the header on the site does not change. Is the site compromised? What do we do with these reports, and why does Terraform have no effect?
 Platform: gov
 Must include:
 - These reports come from software in the visitor's browser (a translate tool adds its own scripts, styles and images); they are not a problem with the site and do not show a compromise by themselves
