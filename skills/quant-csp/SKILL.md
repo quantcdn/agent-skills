@@ -1,6 +1,6 @@
 ---
 name: quant-csp
-description: Use when building, deploying or debugging a Content Security Policy on a QuantCDN or QuantGov project with the dashboard page Security > CSP - the five setup steps (Scan, Review sources, Generate, Validate, Deploy), importing the policy a site already serves, report-only before enforcing, policy versions, adding a source or a hash, restore, switching mode, the Violations tab (Approve, Dismiss, "Dismiss and ignore", ignore rules for reports that browser extensions and translate tools cause), script integrity (baseline, added/removed/changed scripts, SRI), schedules, drift, alert channels, and the headers the page owns (`Content-Security-Policy`, `Content-Security-Policy-Report-Only`, `Reporting-Endpoints`, `X-Quant-Warning` on the custom headers API). Also use when a CSP breaks the site, a page shows the old header after a deploy, the origin sends its own policy, validation finds `eval`, or someone asks about ScriptAttest.
+description: Use when building, deploying or debugging a Content Security Policy on a QuantCDN or QuantGov project with the dashboard page Security > CSP - the five setup steps (Scan, Review sources, Generate, Validate, Deploy), importing the policy a site already serves, report-only before enforcing, policy versions, adding a source or hash, restore, switching mode, the Violations tab (Approve, Dismiss, "Dismiss and ignore", ignore rules for reports that browser extensions and translate tools cause), script integrity (baseline, added/removed/changed scripts, SRI), schedules, drift, alert channels, "Collect reports only" for an application that sets its own policy, and the headers the page owns (`Content-Security-Policy`, `Content-Security-Policy-Report-Only`, `Reporting-Endpoints`, `X-Quant-Warning` on the custom headers API). Also use when a CSP breaks the site, a page shows the old header after a deploy, the origin sends its own policy, validation finds `eval`, or someone asks about ScriptAttest.
 ---
 
 # Content Security Policy on Quant
@@ -14,7 +14,7 @@ send, and checks the scripts of the site for changes. For the other hardening st
 ## Applies to
 
 Both platforms: QuantCDN (`https://dashboard.quantcdn.io`) and QuantGov (`https://dash.quantgov.cloud`).
-The page is the same on both. Checked 2026-12-02 against the dashboard and the dashboard API (`/api/v2`).
+The page is the same on both. Checked 2026-12-03 against the dashboard and the dashboard API (`/api/v2`).
 
 - **Availability:** selected plans only, and not in trial mode. If the page shows a feature list
   and no setup steps, the organisation does not have access. Tell the customer to contact Quant.
@@ -199,6 +199,30 @@ the **Security** category. Channels belong to the organisation, not to a project
 channel, the CSP page shows **No alert channel for security alerts** and sends no alerts; it still
 records violations and scan results.
 
+## Collect reports only (the application sets its own policy)
+
+Use this mode when the application behind the project sends its own CSP, for example a policy
+with a new nonce on each response. A scan cannot build that policy, and Quant must not replace it.
+
+- **What Quant does:** gives the site a report address, stores the violation reports and sends the
+  alerts. It does not scan, generate, validate or deploy, and it does not write or change a header.
+  Script integrity, schedules and the drift check are off. The page has two tabs: **Overview** and
+  **Violations**.
+- **Turn it on:** **Security** > **CSP**, select the **Base URL**, then in the card **My application
+  sets its own policy** select **My application sets its own policy. Collect reports only.** The
+  card shows only with the setup steps. A project that already has a Quant-managed policy cannot
+  change from the page; tell the customer to contact Quant.
+- **Connect the application:** copy the `report-uri <address>` text from **Overview** into the
+  policy the application sends (`Content-Security-Policy` or `Content-Security-Policy-Report-Only`),
+  deploy the application, then `curl -sI` a page and check that the header holds the address. A
+  policy has one `report-uri` directive; it can hold more than one address, with a space between.
+- **Violations:** **View**, **Dismiss** and **Dismiss and ignore** work. There is no **Approve**:
+  to allow a source, change the policy in the application.
+- **Actions on Overview:** **Change report address** (the old address works for 24 hours; update
+  the application), **Use a Quant-managed policy** (starts the five setup steps; violations and
+  ignore rules stay; plan how the application stops sending its own header, because two policies on
+  one response both apply), **Remove** (deletes the violations, the ignore rules and the address).
+
 ## Common problems
 
 | Symptom | Cause | Fix |
@@ -207,6 +231,8 @@ records violations and scan results.
 | A page shows the old header after a deploy | The edge cache and the deploy need up to about a minute | Wait a minute, then `curl -sI` the page. If it is still wrong, **Check for drift now** |
 | The site loses styles or scripts in enforcing mode | A source is missing from the policy | **Switch to report-only mode**, deploy, approve the source from **Violations**, generate, validate, then enforce again |
 | The origin also sends a CSP | The app behind the project sets the header | Report-only: the origin's enforcing policy stays in force. Enforcing: Quant's policy replaces it. Import the origin's policy as version 1 so no source is lost |
+| The application must keep its own CSP (nonces, a framework policy) | Quant cannot build that policy from a scan | Use **Collect reports only** and add the report address to the application's policy |
+| Collect reports only is on, but no report arrives | The application's policy does not hold the report address, or it holds an address that was changed more than 24 hours ago | `curl -sI` a page; put the `report-uri` text from **Overview** in the policy; deploy the application |
 | A check says "the scan address redirects to another host" | The Base URL redirects to another host (for example apex to `www`). Redirects on the same host are followed | Set **Base URL** to the final host in **Site settings** |
 | Validation finds `eval` | A script calls `eval()` or `new Function()` | Remove the call or update the library. If the site must have it, **Allow 'unsafe-eval'** and confirm; it weakens the policy. For WebAssembly use `'wasm-unsafe-eval'` |
 | "This inline script has no hash to approve" | Strict scripts is on and the script was not in a scan, or it changes on each load | Scan for sources again, move the script to a file, or turn off strict scripts |
@@ -224,6 +250,7 @@ records violations and scan results.
 - Set up a policy: https://docs.quantcdn.io/security/csp/set-up/
 - Manage the policy: https://docs.quantcdn.io/security/csp/manage-policy/
 - Violations and ignore rules: https://docs.quantcdn.io/security/csp/violations/
+- Collect reports only: https://docs.quantcdn.io/security/csp/reports-only/
 - Script integrity and schedules: https://docs.quantcdn.io/security/csp/script-integrity/
 - Alerts: https://docs.quantcdn.io/security/csp/alerts/
 - Troubleshooting: https://docs.quantcdn.io/security/csp/troubleshooting/
