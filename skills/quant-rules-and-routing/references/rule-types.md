@@ -206,6 +206,41 @@ passes.
 | `robot_challenge_type` | `invisible` (JavaScript, no interaction) or `checkbox` (used when not `invisible`) |
 | `robot_challenge_verification_ttl` | Seconds a pass is valid. Default 10800 |
 | `robot_challenge_challenge_ttl` | Seconds the visitor has to complete a challenge. Default 30 |
+| `robot_challenge_verified_bots` | What each category of verified bot gets on this rule: an object with the keys `search`, `ai_search`, `preview`, `monitor`, `other`, each `allow`, `challenge` or `block`. A key you leave out is `allow` |
+
+### Verified bots
+
+Quant checks a request that claims to be a known crawler against the operator's published IP
+ranges, reverse DNS or network. The policy applies only to a bot that passes this check. A request
+that only claims to be a crawler (for example a script with a Googlebot user agent) is challenged
+like any other visitor, whatever the policy says.
+
+| Key | Bots |
+|---|---|
+| `search` | Googlebot (and Google-InspectionTool, Storebot-Google), Bingbot, Applebot, YandexBot, Baiduspider, DuckDuckBot |
+| `ai_search` | OAI-SearchBot, ChatGPT-User, PerplexityBot, Meta-ExternalFetcher |
+| `preview` | Link previews from Facebook and WhatsApp, X (Twitterbot), LinkedIn, Telegram, BingPreview, MicrosoftPreview |
+| `monitor` | UptimeRobot, Pingdom |
+| `other` | AdsBot-Google, Mediapartners-Google, GoogleOther, adidxbot |
+
+- `allow` lets the bot through without a challenge. Every category is `allow` on a rule saved
+  without the field, which is how bot challenge rules behaved before the field existed.
+- `challenge` gives the bot the 403 challenge page instead of the content.
+- `block` returns a 403 with the header `Quant-Bot-Policy: block; category=<category>`, where the
+  category is written with a hyphen (`ai-search`, not `ai_search`).
+- A POST stores every key, filling in `allow` for the ones you leave out. A PATCH merges per key:
+  `{"robot_challenge_verified_bots": {"search": "challenge"}}` changes `search` and keeps the
+  other keys as they were. The response always returns all five keys.
+- An unknown key, a value other than `allow`, `challenge` or `block`, or a list instead of an
+  object returns **400**.
+- AI training crawlers (GPTBot, ClaudeBot, CCBot, Meta-ExternalAgent) are never verified, so a bot
+  challenge rule always challenges them. To block GPTBot, ClaudeBot and CCBot outright, use the WAF
+  `ai` block list on a proxy rule.
+- Slackbot and Discordbot fetch from shared cloud networks with no published identity, so Quant
+  cannot verify them and they are challenged.
+- The policy applies to a bot challenge rule only. A proxy rule's WAF in `bot_challenge` mode does
+  not read it.
+- Terraform cannot set the field yet. Manage a rule with a policy in the dashboard or the API.
 
 Challenge page: 403, `Cache-Control: no-store, must-revalidate`. It needs JavaScript in the browser.
 A pass sets the `quant_bot_verification` cookie. The pass counts only for that host and project and

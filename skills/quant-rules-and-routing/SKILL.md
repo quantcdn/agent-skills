@@ -1,6 +1,6 @@
 ---
 name: quant-rules-and-routing
-description: Use when writing, ordering or debugging project rules on a QuantCDN or QuantGov project - redirects, proxies to an origin, custom response headers, basic auth, custom responses, serve static content, edge function, auth and content filter rules, bot challenge, error pages and the WAF on a proxy rule. Covers how a request is matched (first match wins, which actions end processing, path-only case-insensitive URL patterns, `*`, `$*` vs `$1`, mode fields such as `country` that make a list count), proxy settings (`cache_lifetime`, `origin_timeout`, `only_proxy_404`, the Quant "502 Proxy Error" page), WAF modes, bot challenge scoping, rule schedules (`schedule`, a timed switch to the static copy), managing rules from the dashboard, the rules API, `quant rules`/deploy-action and Terraform/Pulumi, and testing a change (propagation, cache-busting). Also use when a rule "never matches", a redirect does not fire, Australians get a bot challenge, or the WAF does not block.
+description: Use when writing, ordering or debugging project rules on a QuantCDN or QuantGov project - redirects, proxies to an origin, custom response headers, basic auth, custom responses, serve static content, edge function, auth and content filter rules, bot challenge, error pages and the WAF on a proxy rule. Covers how a request is matched (first match wins, which actions end processing, path-only case-insensitive URL patterns, `*`, `$*` vs `$1`, mode fields such as `country` that make a list count), proxy settings (`cache_lifetime`, `origin_timeout`, `only_proxy_404`, the Quant "502 Proxy Error" page), WAF modes, bot challenge scoping and verified-bot policy, rule schedules (`schedule`, a timed switch to the static copy), managing rules from the dashboard, the rules API, `quant rules`/deploy-action and Terraform/Pulumi, and testing a change (propagation, cache-busting). Also use when a rule "never matches", a redirect does not fire, Australians get a bot challenge, or the WAF does not block.
 ---
 
 # Rules and routing on Quant
@@ -134,6 +134,20 @@ verification TTL (default 10800 s).
   again. Do not copy the cookie between hosts or clients; it does not work there.
 - Cookies issued before the 2026-10 bot challenge update are not accepted. Visitors who passed
   earlier see the challenge one more time.
+
+### Verified bots on a challenge rule
+
+By default a bot challenge rule lets verified crawlers through, so search engines still index the
+pages behind it. Each rule can change that per category of bot: in the dashboard under
+**Verified bots** in the rule editor, or through the API with `robot_challenge_verified_bots`, for
+example `{"ai_search": "block", "preview": "challenge"}`. The categories are `search`, `ai_search`,
+`preview`, `monitor` and `other`, and each one is `allow`, `challenge` or `block`. Setting `search`
+to anything but `allow` stops search engines from reading the pages the rule covers, so only do
+that for pages that should not appear in search results.
+
+The policy only applies to bots that Quant has verified by IP range, reverse DNS or network. A
+request that only claims to be a crawler is challenged like any other visitor. The full list of bots
+in each category is in [references/rule-types.md](references/rule-types.md#verified-bots).
 
 ## Proxy rules
 
@@ -285,6 +299,8 @@ jq '{url: (.url + ["/promo-2026"] | unique)}' rule.json |
 | Proxy sends everything to the origin home page | `to` has no placeholder | `https://origin.example.com$*` |
 | Rule scoped by country challenges everyone | Mode field is `any`, so the list is ignored | Set `country: "country_is_not"` (or `country_is`) |
 | Australians on VPN or corporate networks get a bot challenge | Rule scoped by traffic source only | Add `country_is_not: ["AU"]` with mode `country_is_not`; keep the rule out of Terraform |
+| Pages behind a bot challenge drop out of search results, or Google reports "URL is not available to Google" | `robot_challenge_verified_bots.search` is `challenge` or `block` on the rule | Set `search` to `allow`, or narrow the rule's URLs |
+| A link preview or uptime check gets the challenge page | The bot's category is `challenge` on the rule, or the bot is not one Quant verifies (Slackbot, Discordbot, a user-agent string only) | Set the category to `allow`; for an unverified bot, exclude its path from the rule |
 | Visitors are challenged again after they passed | They changed network (new IPv4 address or IPv6 /64), opened another host, or hold a cookie from before the 2026-10 update | Expected. One pass covers one host, project and network |
 | Change "not working" right after saving | Propagation, or a cached response | Wait a few minutes; test with `?cb=$RANDOM`; purge |
 | Proxied responses never cached | `cache_lifetime` is `"0"` (no-store), or an IP condition (private) | Empty or `-1` to keep origin headers, or a positive number |
