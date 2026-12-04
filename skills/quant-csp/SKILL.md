@@ -199,6 +199,11 @@ the **Security** category. Channels belong to the organisation, not to a project
 channel, the CSP page shows **No alert channel for security alerts** and sends no alerts; it still
 records violations and scan results.
 
+Each alert shows the **Project** and the **Organisation**, and most alerts show the **Site**. The
+title ends with the site host name (or the project name). The alert links to Security > CSP of that
+project: the **Open** button in Slack, the last line in an email. A violation alert opens the
+**Violations** tab. The reader must sign in and have access to the organisation.
+
 ## Collect reports only (the application sets its own policy)
 
 Use this mode when the application behind the project sends its own CSP, for example a policy
