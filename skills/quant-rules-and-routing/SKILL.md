@@ -52,6 +52,20 @@ Consequences:
 - A headers rule must sit **above** the rule that ends processing, or its headers are never added.
 - To make one path always work (for example `/.well-known/*`), put an ending rule for it at the top.
 
+### Basic auth outside the rules: project password protection
+
+A password prompt can also come from the project itself, not a rule: **Projects > Edit > password
+protection**. It asks for one username and password on every domain of the project, or only on the
+preview domain (`*.sites.quantcdn.io`) when you choose that option. It is checked separately from the
+rules, so a project can have both, and visitors then see two prompts.
+
+- To change or remove a site's password, check both places: the project's Rules (Basic auth rules) and
+  Projects > Edit.
+- Prefer basic auth at Quant (a rule or the project setting) over a password module in your application,
+  such as Drupal Shield. Quant answers 401 at the edge, so an unauthenticated request never reaches your
+  application or PHP. Together with Origin Protection, an application-level vulnerability cannot be
+  reached without the credentials.
+
 ## URL patterns
 
 - The pattern is matched against the **path only**. The query string is ignored, so `/search` matches
