@@ -197,7 +197,9 @@ Collections hold documents as embeddings for agents to search (RAG). Dashboard: 
 4. Delete documents: `DELETE .../documents` with `purgeAll`, `documentIds`, `keys` or `metadata`.
    Deleting a collection cannot be undone.
 
-Give agents collections with `allowedCollections`. `POST /embeddings` returns raw embeddings.
+Give agents collections with `allowedCollections`, as collection IDs or names (each entry can be
+either; the dashboard saves IDs). The agent's `query_vector_db` tool can search only those
+collections. `POST /embeddings` returns raw embeddings.
 For search on your website (crawled pages, widget, search page) use AI Search in `quant-search`,
 not a vector collection. Field details: [references/api.md](references/api.md).
 
@@ -211,12 +213,13 @@ Triggers (a workflow can have more than one): Manual (Execute in the editor), Sc
 example `0 2 * * *`), Webhook. The
 Triggers page lists the webhook URL. The POST body is available to nodes as `{{webhook.payload.*}}`.
 
-Every webhook has its own secret. Choose the auth mode on the trigger:
+A webhook accepts `POST` only; another method returns 405 and the workflow does not start. Every
+webhook has its own secret. Choose the auth mode on the trigger:
 
 | Mode | Caller sends |
 |---|---|
 | `secret` (default) | `Authorization: Bearer <secret>`, or `?token=<secret>` |
-| `hmac` (GitHub style, POST only) | `X-Hub-Signature-256: sha256=<HMAC-SHA256 of the raw body with the secret>` |
+| `hmac` (GitHub style) | `X-Hub-Signature-256: sha256=<HMAC-SHA256 of the raw body with the secret>` |
 
 ```bash
 URL=https://dashboard.quantcdn.io/webhooks/ai/workflows/$WORKFLOW_ID   # copy from the Triggers page
@@ -292,11 +295,21 @@ Fields, errors, the eligibility report, autonomous jobs and audit records:
 An organisation can require a person's approval before chosen platform tools run. Quant turns this
 on per organisation (contact Quant; there is no self-serve switch). A tool call that needs approval
 does not run: its result is `pending_approval` with a proposal ID (`p_...`). A person decides on
-the dashboard page AI Services, **Approvals** (Approve, Approve for session, Reject with a reason),
-or in the QuantCode prompt. The outcome reaches the conversation on the next user turn as a
+the dashboard page **AI > Approvals** (Approve, Approve for session, Deny with a reason of up to 500
+characters), or in the QuantCode prompt. The page shows when the organisation has the AI audit
+ledger on in AI governance; it never shows the tool arguments. The outcome reaches the conversation on the next user turn as a
 `[Platform notice]`, and the model reads the result with `check_tool_execution_status`. In
 QuantCode, **Escape** means "decide later": no decision is sent and the proposal stays pending.
 `quantcode run` and autonomous mode never approve. Details: [references/tool-approvals.md](references/tool-approvals.md).
+
+## AI audit log
+
+**AI > Audit log** shows who used which model and tool, approvals and denials, and each read of the
+log. It needs the `view_ai_audit` permission (owners and administrators have it), and it works while
+AI services are off. Search up to 31 days at a time (dates in UTC); records older than 365 days are
+archived and do not show. **Download** saves the matching records as JSON Lines. The **Governance
+ledger** tab lists hash-chained governance events with a **Proof** for each entry; check a proof
+offline with `kv-ledger-verify` and the ledger's public key.
 
 ## Terraform and Pulumi
 

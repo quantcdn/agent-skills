@@ -286,6 +286,9 @@ fails or is replaced.
     or the API). A redeploy alone does not read the compose file.
   - In the dashboard, define the volume on the environment's **Volumes** tab. Then, on **Edit
     Config**, add a mount point for it in the container.
+  - The first volume of an environment that has none also creates its shared file system. If that
+    call returns 503, try again after a few seconds. A task can mount the new volume after about
+    1 to 2 minutes.
 - **Origin Protection:** turn it on for every container with an exposed port (dashboard: the
   environment, **Details** tab, **Edit config**, the container, **Enable origin protection**; API `originProtection` and
   `originProtectionConfig` with `ipAllow` and `redirectHost`). Direct requests to the origin or

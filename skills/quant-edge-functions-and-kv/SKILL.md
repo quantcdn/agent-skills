@@ -273,6 +273,12 @@ A function's **UUID is its identity**, scoped to the project. Keep it in the rep
 change it: a new UUID creates a new function, and rules and inline tokens that name the old UUID
 keep running the old one. Full schemas: [references/manifests.md](references/manifests.md).
 
+In the dashboard (**Compute > Edge functions**, **Content filters** or **Auth middleware**), every
+save publishes the function at once and keeps a revision. To roll back, open **View revisions** in
+the row menu and click **Publish** on an older revision. **Unpublish** takes a function offline
+and keeps its revisions. **Delete** removes every revision, cannot be undone, and first lists the
+rules that run the function. The editor needs a screen at least 1024 pixels wide.
+
 ```bash
 # Once per function: add an entry with a new UUID (uploads nothing). Commit the result.
 quant functions-add quant/edge-functions.json quant/edge-functions/whoami.js \
@@ -327,11 +333,12 @@ In Quant Studio, the AI assistant can write an edge function and embed it as an 
 it on a card in the chat: see `quant-studio`. Each Studio environment is its own project, so a store must
 exist on every environment.
 
-Create a store in the dashboard (Compute, K/V Stores), the platform API, Terraform
+Create a store in the dashboard (**Compute > KV stores**, **Create KV store**), the platform API, Terraform
 (`quant_kv_store`) or template setup. Format 2 adds indexes, conditional writes, transactions
 and ledgers. The dashboard (default) and template setup create format 2 stores. The platform API
 and Terraform create format 1 unless you send `"format": 2` (Terraform `format = 2`). Upgrade a
-format 1 store on the store page, **Format & upgrade** tab, or with the upgrade API. Ledger proofs,
+format 1 store on the store page (**Overview** tab, **Format** card: **Check (dry run)**, then
+**Upgrade to format 2**), or with the upgrade API. Ledger proofs,
 verification and archive downloads are also in the API ([references/kv-api.md](references/kv-api.md#kv-v2-rest-api-format-2-stores-ledgers-upgrade-export)).
 
 - `kvStore.open()` and every store-ID-first method take the **store ID**, not the display name.
@@ -339,9 +346,16 @@ verification and archive downloads are also in the API ([references/kv-api.md](r
   `<organization>-<project>-<name>`, so `${event.quantOrg}-${event.quantProject}-<name>` builds it.
 - A function can use only stores that belong to, or are **linked** to, its project. Any other
   ID throws `KVError` `FORBIDDEN`: `Access to KV store <id> is not allowed`. Link a store to another project in
-  Compute, K/V Stores, or with `POST {dashboard}/api/v2/organizations/{org}/projects/{project}/kv/{store_id}/link`.
+  the store's row menu (**Link to project**), or with `POST {dashboard}/api/v2/organizations/{org}/projects/{project}/kv/{store_id}/link`.
 - Values are JSON-encoded for you: `set` an object, `get` returns the object. A missing key
   returns `null`.
+- Organisation-wide **shared stores** (ID `<organization>-int-global-<name>`) are under **Edge >
+  Shared KV stores**; any project in the organisation can link one, and AI custom tools use them.
+- Dashboard store actions: **Clear store** deletes keys in place (optional key prefix and
+  **Older than** filter; type the store name to confirm; large clears finish in the background). A
+  store with a unique or count index cannot be cleared: drop those indexes first. **Delete** needs
+  an empty store. The **Export** tab writes every item to compressed JSON Lines parts that you can
+  download for 7 days (each link lasts 1 hour; one export at a time; secrets show `[ENCRYPTED]`).
 
 Bind the store once with `kvStore.open(id)` and use the handle. The older form with the store ID
 as the first argument (`kvStore.get(id, key)`) still works the same.

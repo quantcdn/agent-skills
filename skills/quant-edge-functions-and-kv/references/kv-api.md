@@ -16,7 +16,7 @@ the edge function documentation.
 | Listing | Bounded scan, eventually consistent | Collections in id order, strongly consistent reads |
 | Conditional writes, `atomic()`, `reverse`, indexes, ledgers | No (`REQUIRES_FORMAT_2`) | Yes |
 
-Upgrade a format 1 store on the store page (Format & upgrade tab) or with the [upgrade route](#upgrade-a-format-1-store): writes pause for at least 40
+Upgrade a format 1 store on the store page (Overview tab, Format card) or with the [upgrade route](#upgrade-a-format-1-store): writes pause for at least 40
 seconds plus the copy time; reads continue. Limit 100,000 items and 1 GiB. Rollback is possible for 14
 days.
 
@@ -174,7 +174,7 @@ await kv.set('payments-api-key', apiKey, { secret: true });   // once, or in the
 const apiKey = await kv.get('payments-api-key');              // decrypted at run time
 ```
 
-- Set secrets in the dashboard (Compute, K/V Stores), the platform API (`"secret": true`), Terraform
+- Set secrets in the dashboard (Compute > KV stores), the platform API (`"secret": true`), Terraform
   `quant_kv_item` (`secret = true`, see `quant-iac`) or `kvStore.set`.
 - Reads through the dashboard, the API, `list`, `search` and exports show `[ENCRYPTED]`. Only a
   function's `get`, `getEntry` or `getMany` returns the plain value. Apply your own

@@ -219,12 +219,17 @@ shared page survives. Quote `"/*"` in a shell. Soft purge, cache keys and domain
 
 Quant Forms receives a POST from a plain HTML form. No server code is needed.
 
-1. Build the form with `action="/contact" method="POST"`. In the dashboard Forms section, add a form
-   for that same path and tick **Enable Quant Forms**.
-2. Configure mandatory fields, fields to remove, honeypot fields, optional reCAPTCHA v2, email or
-   Slack notifications and the success/failure messages.
+1. Build the form with `action="/contact" method="POST"`. In the dashboard (**Content > Forms**,
+   **New form**), enter that same path as the **Page URL** (a published page) and turn on
+   **Form enabled**. A post to `/contact/index.html` counts as `/contact` and lists there.
+2. Configure mandatory fields, fields to remove, honeypot fields, country and IP blocklists, the
+   spam action (discard or keep), optional reCAPTCHA v2 and the success/failure messages.
+   Notifications go to the organisation's alert channels (email or Slack) that you select on the form.
 3. Add `<div id="quant-form-result"></div>` where the result message should appear.
 4. The form's configuration is separate from content, so a deploy does not unpublish it.
+5. Retention: **Organisation > Form submissions** sets how long submissions are kept (forever,
+   30 days, 90 days, 1, 2 or 7 years); a form can override it. It applies to new submissions.
+   Deleting submissions in the dashboard cannot be undone.
 
 Export submissions with the content API (not the dashboard API). **`form_fields=*` is required**:
 without it each row has only `form_uuid`, `date_submitted` and `file_count`.
