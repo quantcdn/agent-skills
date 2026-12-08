@@ -135,7 +135,7 @@ jobs:
 
       - name: Initialize Quant Cloud      # validates access and logs Docker in to the registry
         id: init
-        uses: quantcdn/quant-cloud-init-action@ef36e08b9c21e6fc432f1673b49d7776657d3822 # v4.0.2
+        uses: quantcdn/quant-cloud-init-action@9348676546b6a9c0b0ddd49803b29d6e9dbccc61 # v4.0.3
         with:
           quant_organization: ${{ secrets.QUANT_ORGANIZATION }}
           quant_api_key: ${{ secrets.QUANT_API_KEY }}
@@ -320,7 +320,7 @@ Static deploys have the same gap in a different form: missing uploads only warn.
 
 <!-- checked against gh:quantcdn/deploy-action 7.1.2 -->
 <!-- checked against gh:quantcdn/search-action 2.1.1 -->
-<!-- checked against gh:quantcdn/quant-cloud-init-action 4.0.2 -->
+<!-- checked against gh:quantcdn/quant-cloud-init-action 4.0.3 -->
 <!-- checked against gh:quantcdn/quant-cloud-compose-action 4.0.1 -->
 <!-- checked against gh:quantcdn/quant-cloud-environment-action 4.1.1 -->
 <!-- checked against gh:quantcdn/quant-cloud-environment-state-action 4.0.2 -->

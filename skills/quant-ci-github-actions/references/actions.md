@@ -10,7 +10,7 @@ in a comment: `uses: quantcdn/deploy-action@07141321c35c2073abcd3973e2aed1c95f40
 | `quantcdn/deploy-action` | v7.1.2 | `07141321c35c2073abcd3973e2aed1c95f401259` | `v7` |
 | `quantcdn/purge-action` | v7.1.1 | `540559574168b65a2310781a1656b06f45e01a71` | `v7` |
 | `quantcdn/search-action` | v2.1.1 | `908ed45742d8f9c80abe4155b93b0c9d13a90ba5` | `v2` |
-| `quantcdn/quant-cloud-init-action` | v4.0.2 | `ef36e08b9c21e6fc432f1673b49d7776657d3822` | `v4` |
+| `quantcdn/quant-cloud-init-action` | v4.0.3 | `9348676546b6a9c0b0ddd49803b29d6e9dbccc61` | `v4` |
 | `quantcdn/quant-cloud-compose-action` | v4.0.1 | `71b65046ed3f40a6a5fa7f96688fc37b3fb86d61` | `v4` |
 | `quantcdn/quant-cloud-environment-action` | v4.1.1 | `99bca1ffbfa3c0f1dcd31aad3aecedee86fb837d` | `v4` |
 | `quantcdn/quant-cloud-environment-state-action` | v4.0.2 | `64ba68816e09e22c9015f07f44f5c0538ce09374` | `v4` |
@@ -113,7 +113,7 @@ API Tokens). The token belongs to one platform. `base_url` selects the platform.
 The bare dashboard host (`https://dashboard.quantcdn.io` or `https://dash.quantgov.cloud`) works
 for every Quant Cloud action.
 
-### `quantcdn/quant-cloud-init-action` v4.0.2
+### `quantcdn/quant-cloud-init-action` v4.0.3
 
 Checks the organisation and token, logs Docker in to the Quant Cloud image registry, and works
 out the application, environment and image suffix from the Git ref. Run it first.

@@ -123,7 +123,7 @@ jobs:
 
       - name: Initialize Quant Cloud     # PR -> environment pr-<n>, image suffix pr-<n>
         id: init
-        uses: quantcdn/quant-cloud-init-action@ef36e08b9c21e6fc432f1673b49d7776657d3822 # v4.0.2
+        uses: quantcdn/quant-cloud-init-action@9348676546b6a9c0b0ddd49803b29d6e9dbccc61 # v4.0.3
         with:
           quant_organization: ${{ secrets.QUANT_ORGANIZATION }}
           quant_api_key: ${{ secrets.QUANT_API_KEY }}
