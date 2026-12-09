@@ -211,7 +211,10 @@ block) and the rest of a hardening review, load `quant-security-best-practice`.
 - Rate limits are `waf_config.thresholds` (below). A PATCH keeps them unless it sends `thresholds`.
 - Turning the WAF off (dashboard, or `waf_enabled: false`) keeps its configuration. Turning it on
   again restores the same settings.
-- Logs: dashboard, Security & WAF, WAF logs; or `quant waflogs` (see `quant-cli`).
+- Logs: dashboard, **Security > WAF logs**; or `quant waflogs` (see `quant-cli`). **Security > WAF
+  report** summarises matches by day, rule, mode, domain, IP and URL. It is rebuilt on a schedule,
+  so a new rule shows after the next build; "The WAF is not enabled for this project" means no
+  proxy rule has the WAF on. **Edge function logs** with **Include WAF hits** also lists each hit.
 - Request bodies of 20 MB or more are passed to the origin without body inspection.
 
 **Rate limits through the API.** Each `thresholds` entry has a `type`: `ip` (`rps`), `header`
