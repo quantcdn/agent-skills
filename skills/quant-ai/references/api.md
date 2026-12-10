@@ -29,7 +29,8 @@ https://docs.quantcdn.io/ai/api-reference/.
 | Auto mode | `GET`/`PUT`/`DELETE /auto-mode` | GET: scope `ai:use`; PUT, DELETE: scope `ai:manage` and the AI governance permission. See [Auto mode](#auto-mode) |
 | Filter policies | `GET`/`POST /filter-policies`, `GET`/`PUT`/`DELETE /filter-policies/{id}`, `PUT .../enable`, `PUT .../disable` | |
 | Usage | `GET /usage` (subscription permission), `GET /usage/me` (own usage) | |
-| Other | `/tasks`, `/orchestrations` (start, pause, resume, cancel, batches), `/slack-bots`, `GET /mcp-servers` | See the docs pages |
+| Orchestrations | `GET`/`POST /orchestrations`, `GET`/`DELETE /orchestrations/{id}`, `POST .../start`, `.../pause`, `.../resume`, `.../cancel`, `GET .../batches` | Batch runs over many items. See [Orchestrations](#orchestrations) |
+| Other | `/tasks`, `/slack-bots`, `GET /mcp-servers` | See the docs pages |
 
 There are no workflow endpoints. Workflows are built in the dashboard and started by their
 triggers.
@@ -113,6 +114,33 @@ prompt), `maxToolIterations` (1 to 1000), `allowedCollections` (per-request over
 | `timeoutSeconds` | 5 to 300, default 30 |
 | `responseMode` | `llm` (model rewrites the output) or `direct` (output goes to the user) |
 | `outputSchema`, `outputSchemaDescription`, `category` | Optional |
+
+## Orchestrations
+
+An orchestration runs an agent, a tool or a workflow over a list of items in batches. Create it
+with `POST /orchestrations` (`name`, one of `agentId`, `toolId` or `workflowId`, `inputSource`,
+`batchSize`), then `POST /orchestrations/{id}/start`.
+
+- Structured results: if the agent has a `responseFormat`, each item's output is checked
+  against that schema. Each item ends with `outcome.status` `succeeded` (with `output`) or
+  `failed` (with `error.reason`: `invalid_output`, `inference_error:<status>`,
+  `inference_error:invoke_failed` or `inference_error:item_error`). The agent's model must
+  support structured output, or the run fails at start.
+- `itemKey` on each static item (1 to 200 characters of letters, digits and `. _ : @ / = + -`,
+  starting with a letter or digit, unique) is copied onto that item's result. Items without
+  one get `item-<position>`.
+- Results are not pushed. A `delivery` field on create is refused. Poll
+  `GET /orchestrations/{id}` until `status` is `completed`, `completed_with_failures`,
+  `failed` or `cancelled`, then read `GET /orchestrations/{id}/batches`. Each batch has
+  `results[]` with `itemKey` and `outcome`. Page with `limit` (1 to 100), `status` and
+  `startAfter`; pass the response's `nextToken` as the next `startAfter`.
+- `completed_with_failures` means at least one item failed. Only runs with structured
+  results use it. Other runs end `completed` even when items fail, so read `progress.failed`.
+  A run that a stop condition ended early is `completed` if nothing failed (`stopReason`
+  says why, `progress.pending` counts the items that did not run).
+- `retryPolicy`: `maxRetries` 0 to 5, `backoffMs` 0 to 30000. It retries throttling,
+  timeouts and server errors, with a wait that doubles up to 30 seconds. Structured runs
+  retry 3 times by default. A `toolId` target retries only an explicit 429 or 503.
 
 ## Vector database
 
