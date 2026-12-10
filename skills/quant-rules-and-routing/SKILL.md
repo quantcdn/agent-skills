@@ -16,6 +16,7 @@ Rules behave the same on both. Only the host you call changes. Checked 2026-10-2
 API (`/api/v2`, specification 4.26.0), the edge runtime, `@quantcdn/quant-cli` 7.0.2,
 `quantcdn/deploy-action` v7.0.1 and Terraform `quantcdn/quant` v5.14. Rule schedules checked 2026-11-22
 against specification 4.37.0, and `quant rules` against `@quantcdn/quant-cli` 7.4.0.
+Terraform `schedule` and `robot_challenge_verified_bots` checked 2026-12-11 against v5.24.0.
 
 | | Public | Gov |
 |---|---|---|
@@ -162,6 +163,8 @@ that for pages that should not appear in search results.
 The policy only applies to bots that Quant has verified by IP range, reverse DNS or network. A
 request that only claims to be a crawler is challenged like any other visitor. The full list of bots
 in each category is in [references/rule-types.md](references/rule-types.md#verified-bots).
+Terraform and Pulumi set it with `robot_challenge_verified_bots` on `quant_rule_bot_challenge`
+(provider v5.24.0 or later); a category left out of the block is `allow`.
 
 ## Proxy rules
 
@@ -207,6 +210,10 @@ The edge checks it on every request; no dashboard job runs. Field details and a 
   never reach the origin.
 - **API:** a PATCH without `schedule` keeps the stored one; `"schedule": null` removes it. Invalid zones,
   times, empty `days`, end not after start, or more than 50 entries return **422**.
+- **Terraform and Pulumi** (provider v5.24.0 or later): a `schedule` block on every `quant_rule_*`
+  resource, with `timezone`, `mode`, `weekly` and `once`. In Pulumi the lists are `weeklies` and
+  `onces`. Unlike a PATCH, removing the block from the configuration clears the schedule on the next
+  apply.
 
 ## WAF
 
