@@ -65,7 +65,7 @@ jq -Rs '{compose: .}' docker-compose.yml |
 | Field | Notes |
 |---|---|
 | `appName`, `composeDefinition` | Required |
-| `database` | An **object**. `engine`: `mysql` (default) or `postgres`. Optional `storageGb` (default 20) and `multiAz` (default false). Omit the field for no database |
+| `database` | An **object**. `engine`: `mysql` (default) or `postgres`. `class`: `rds-instance` (default) or `aurora-serverless` (API 4.41.0+). Standard only: `instanceClass` (default `db.t4g.micro`), `storageGb` (20 to 900, default 20), `multiAz` (default false). Serverless only: `maxAcu` (1 to 16, steps of 0.5, default 4); sending a Standard field with serverless, or `maxAcu` with Standard, answers `400`. Omit the field for no database |
 | `filesystem` | Optional shared filesystem: `{"required": true, "mountPath": "/mnt/data"}` |
 | `environment` | Optional initial variables for `production`: `[{"name": "...", "value": "..."}]` |
 | `minCapacity`, `maxCapacity` | Default 1 and 1 |
@@ -147,6 +147,22 @@ The expression has six fields (minutes, hours, day of month, month, day of week,
 
 `POST $E/commands` starts a run in a temporary container; `GET $E/commands/{id}` returns status
 and output. `qc exec run` wraps this (skill `qc-cli`).
+
+## Application database
+
+`$D` = `$BASE/organizations/$ORG/applications/$APP/database`.
+
+| Job | Call |
+|---|---|
+| Active, pending (`next`) and `previous` databases | `GET $D` (serverless: `class: aurora-serverless`, `minAcu`, `maxAcu`, `secondsUntilAutoPause`; no `instanceClass`, `storageGb`, `multiAz`) |
+| One database (poll a provision) | `GET $D/{instanceId}` |
+| Resize | `PATCH $D/{instanceId}`. Standard: `instanceClass`, `storageGb`, `multiAz`, `applyImmediately` (default true). Serverless: `minAcu`, `maxAcu`, `secondsUntilAutoPause` (applies at once) |
+| Provision a second Standard database | `POST $D` with `engine`, optional `instanceClass`, `storageGb`, `multiAz`; adds `DB_NEXT_*` to each environment at its next redeploy |
+| Promote (redeploys every environment) | `POST $D/{instanceId}/promote` |
+| Delete the pending or previous database | `DELETE $D/{instanceId}`; no final snapshot |
+
+Provision, promote and delete are not available for a serverless database. Back up before promote:
+backup, restore and sync act on the active database only.
 
 ## Backups, restore and sync
 

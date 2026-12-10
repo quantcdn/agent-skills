@@ -1,6 +1,6 @@
 ---
 name: quant-cloud-apps
-description: "Use when building, configuring, deploying or debugging a containerised app on Quant Cloud (QuantCDN or QuantGov) - the `docker-compose.yml` the platform imports (`x-quant-labels` task CPU/memory/architecture, `quant.type` labels, image tag = compose service name), Dockerfiles on the `app-node` (proxy 3000, app 3001, Next.js `HOSTNAME=0.0.0.0`) and `app-apache-php` base images, managed MySQL/Postgres (`database` in the create body) and injected `DB_*`/cache/storage variables, variables and secrets (redeploy to apply; compose `environment:` overrides injected values), `/quant-entrypoint.d/` hooks, cron, volumes (UID 1000), scaling, single-task mode, idle sleep, health checks and startup grace, backups and database sync. Also use first when a Quant Cloud environment is down or shows a 502/503/504 page (including finding its logs), CI is green but the site is old, or the app cannot reach its database. Static output: `quant-static-sites`; `qc` in depth: `qc-cli`."
+description: "Use when building, configuring, deploying or debugging a containerised app on Quant Cloud (QuantCDN or QuantGov) - the `docker-compose.yml` the platform imports (`x-quant-labels` task CPU/memory/architecture, `quant.type` labels, image tag = compose service name), Dockerfiles on the `app-node` (proxy 3000, app 3001, Next.js `HOSTNAME=0.0.0.0`) and `app-apache-php` base images, managed MySQL/Postgres (`database` in the create body: Standard or Serverless, resize) and injected `DB_*`/cache/storage variables, variables and secrets (redeploy to apply; compose `environment:` overrides injected values), `/quant-entrypoint.d/` hooks, cron, volumes (UID 1000), scaling, single-task mode, idle sleep, health checks and startup grace, backups and database sync. Also use first when a Quant Cloud environment is down or shows a 502/503/504 page (including finding its logs), CI is green but the site is old, or the app cannot reach its database. Static output: `quant-static-sites`; `qc` in depth: `qc-cli`."
 ---
 
 # Quant Cloud apps
@@ -30,7 +30,8 @@ Use a cloud app when the code runs a server or needs a database. Plain build out
   upload), the compose action and the API all translate the same `docker-compose.yml`. The platform
   never runs `docker build`; CI builds and pushes the images.
 - **Each environment is separate:** its own variables and secrets, volumes, database and scaling.
-  A new environment copies production's configuration and variables, but gets an empty database and
+  The database is a separate database and user on the app's one database server. A new environment
+  copies production's configuration and variables, but gets an empty database and
   no secrets from production.
 
 ## Write the compose file
@@ -169,12 +170,24 @@ process that writes to volumes as UID 1000.
 
 - **Managed MySQL or Postgres** is chosen when you create the app: the dashboard toggle, or in the API
   body `"database": {"engine": "mysql"}` (or `"postgres"`). It must be an object under the key
-  `database`; other shapes do not create a database. Each environment gets its own database.
-- **Database class:** `"class": "rds-instance"` (default) is an instance sized by `instanceClass`,
-  `storageGb` and `multiAz`. `"class": "aurora-serverless"` is one Aurora Serverless v2 cluster that
-  all the app's environments share, sized by `maxAcu`. It scales down to 0 and pauses after 300 s
-  idle, so the first connection after a pause takes some seconds: the app must retry it. Choose
-  the class at create time. Terraform: `database.class` and `quant_application_database`.
+  `database`; other shapes do not create a database. The app gets one database server; each
+  environment gets its own database and user on it. Deleting an environment does not drop its database.
+- **Two database types, chosen at create only** (no move between them later; the dashboard cannot add a
+  database to an app created without one):
+  - **Standard (RDS)**, the default: a fixed-size instance that runs all the time (`instanceClass`,
+    `storageGb`, `multiAz`). Best for production with traffic all day.
+  - **Serverless (scales to zero)**: `"class": "aurora-serverless"` with `maxAcu` (1 to 16, steps of
+    0.5, default 4); dashboard **Manual setup** only, the template, import and pre-built wizards create
+    Standard. It starts at 0 to `maxAcu` ACU and pauses after 300 s idle. Costs less when idle, but **can
+    cost more than Standard when busy all day**. The first connection after a pause takes about 15 s:
+    the app must retry its database connection. Best for dev, staging, preview and quiet apps.
+- **Resize** on the app's **Database** card or `PATCH .../database/{instanceId}`. Standard: size change
+  restarts the instance; storage only grows (10%+, up to 900 GB). Serverless: `minAcu` 0-16 (0 lets it
+  pause), `maxAcu` 1-16, `secondsUntilAutoPause` 300-86400; applies at once, no restart. Standard only:
+  **Provision a database** (a second instance, exposed as `DB_NEXT_*`), then **Promote** it (redeploys
+  every environment) to change engine or instance; the replaced one is kept until you delete it.
+- **Terraform:** `database.class` on `quant_application`; size the active database with
+  `quant_application_database` (`min_acu`, `max_acu`, `seconds_until_auto_pause` from v5.25.0). See `quant-iac`.
 - The platform injects `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` (the
   credentials as secrets) and manages them. Do not set or edit them yourself. Connect with TLS.
 - **Cache** (Valkey, Redis-compatible) and **object storage** are organisation resources you attach
@@ -314,7 +327,8 @@ fails or is replaced.
   "production"}}` to the environment create body (API 4.38.0 or later; Terraform `database.copy_from`
   on `quant_environment`). The copy is a database sync that starts when the new database exists, so
   it needs `trigger_sync` (and `trigger_prod_sync` when the new environment is production). It
-  applies at create only.
+  applies at create only. Dashboard: **Copy database from** on the environment create form (needs
+  `trigger_sync`; the form never copies into `production`).
 
 API calls for all of these: [references/api.md](references/api.md).
 
@@ -330,6 +344,8 @@ API calls for all of these: [references/api.md](references/api.md).
 | App slow, then replaced; `qc env metrics` near 100% CPU or memory | Task too small (often the 256/512 default) | Set `quant.task.cpu`/`quant.task.memory`, redeploy |
 | App dials `db` or `localhost` for its database | Compose `environment:` sets `DB_*` and overrides the injected values | Remove them from the deployed compose; use the override file |
 | No `DB_*` variables at all | The app was created without a database (wrong body shape, or toggle off) | Create it with `"database": {"engine": ...}`; check the app shows a database |
+| First request after a quiet period fails with a database connection error, then works | Serverless database paused; resume takes about 15 s | Retry the connection in the app, or raise **Min capacity** above 0 (it then never pauses) |
+| `400` on create with `class: aurora-serverless` | `instanceClass`, `storageGb` or `multiAz` sent with serverless (or `maxAcu` with `rds-instance`) | Send only `engine` and `maxAcu` for serverless |
 | Variable or secret change has no effect | Running containers keep the values they started with | Redeploy |
 | `Cannot create/update secret '<KEY>' as it already exists as an environment variable` (or the reverse) | The key is still stored as the other kind | Delete the variable (or secret) first, then save, then redeploy |
 | Redeploy warns `Redeployed the current task definition unchanged: pending variable, secret or attachment changes could not be applied` | The new configuration could not be built; the reason is in brackets | Fix the cause in the reason, then redeploy again. The environment still runs its previous configuration |
@@ -360,6 +376,7 @@ API calls for all of these: [references/api.md](references/api.md).
 - Start-up scripts: https://docs.quantcdn.io/cloud/12-deployment-hooks/01-post-deployment-scripts/
 - Managed cache: https://docs.quantcdn.io/cloud/13-managed-cache/01-managed-valkey-cache/
 - Backups and sync: https://docs.quantcdn.io/cloud/03-environment-management/08-managing-backups/
+- Application database (types, resize, provision, promote): https://docs.quantcdn.io/cloud/02-application-management/05-managing-the-application-database/
 - Base images: https://docs.quantcdn.io/cloud/01-introduction-to-quant-cloud/06-quant-base-images/
   (source: https://github.com/quantcdn-templates/app-node, https://github.com/quantcdn-templates/app-apache-php)
 - Related skills: `quant-security-best-practice` (Origin Protection, WAF, hardening), `quant-platform`, `qc-cli` (logs, exec, ssh, backups), `quant-templates` (choose or
