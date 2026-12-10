@@ -170,6 +170,11 @@ process that writes to volumes as UID 1000.
 - **Managed MySQL or Postgres** is chosen when you create the app: the dashboard toggle, or in the API
   body `"database": {"engine": "mysql"}` (or `"postgres"`). It must be an object under the key
   `database`; other shapes do not create a database. Each environment gets its own database.
+- **Database class:** `"class": "rds-instance"` (default) is an instance sized by `instanceClass`,
+  `storageGb` and `multiAz`. `"class": "aurora-serverless"` is one Aurora Serverless v2 cluster that
+  all the app's environments share, sized by `maxAcu`. It scales down to 0 and pauses after 300 s
+  idle, so the first connection after a pause takes some seconds: the app must retry it. Choose
+  the class at create time. Terraform: `database.class` and `quant_application_database`.
 - The platform injects `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` (the
   credentials as secrets) and manages them. Do not set or edit them yourself. Connect with TLS.
 - **Cache** (Valkey, Redis-compatible) and **object storage** are organisation resources you attach
