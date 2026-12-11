@@ -1,6 +1,6 @@
 # Resources, Pulumi classes and import IDs
 
-Terraform provider `quantcdn/quant` v5.15.2, Pulumi `@quantcdn/pulumi-quant` 5.15.2. Pulumi imports use
+Terraform provider `quantcdn/quant` v5.24.0, Pulumi `@quantcdn/pulumi-quant` 5.24.0. Pulumi imports use
 the same ID as Terraform. Pulumi type tokens have the form `quant:index:<Class>`, for example
 `pulumi import quant:index:Project site shop-prod`.
 
@@ -24,6 +24,7 @@ Data sources: `quant_project` (`machine_name`, `with_token` default true; return
 ## Rules
 
 All take `project/rule_uuid`. Set `name`, `project`, `domain`, `url` explicitly. Default `weight` is 0.
+Each rule takes an optional `schedule` block (v5.24.0 or later).
 Behaviour and field meaning: `quant-rules-and-routing`.
 
 | Terraform | Pulumi class | Rule |
@@ -36,7 +37,7 @@ Behaviour and field meaning: `quant-rules-and-routing`.
 | `quant_rule_serve_static` | `RuleServeStatic` | Serve static content |
 | `quant_rule_function` | `RuleFunction` | Run an edge function (`fn_uuid`) |
 | `quant_rule_content_filter` | `RuleContentFilter` | Content filter |
-| `quant_rule_bot_challenge` | `RuleBotChallenge` | Bot challenge. Traffic source and user agent conditions are not in the provider (dashboard or rules API) |
+| `quant_rule_bot_challenge` | `RuleBotChallenge` | Bot challenge. `robot_challenge_verified_bots` (v5.24.0 or later). Traffic source and user agent conditions are not in the provider (dashboard or rules API) |
 
 ## KV
 
@@ -53,9 +54,9 @@ The organisation comes from the provider configuration.
 
 | Terraform | Pulumi class | Import ID |
 |---|---|---|
-| `quant_application` | `Application` | application name. `metadata` (map of labels) is replaced as a whole on update; `metadata_available` is read-only |
+| `quant_application` | `Application` | application name. `metadata` (map of labels) is replaced as a whole on update; `metadata_available` is read-only. `compose_definition` and `database` apply at create only |
 | `quant_application_database` | `ApplicationDatabase` | `organisation/application` or `application`. Sizes the active database: `instance_class`, `storage_gb`, `multi_az` for an RDS instance, or `min_acu`, `max_acu`, `seconds_until_auto_pause` for an Aurora Serverless cluster (v5.25.0 or later). The other class's fields stay unset, and setting one fails the plan. Destroy never deletes the database |
-| `quant_environment` | `Environment` | `application/env_name` |
+| `quant_environment` | `Environment` | `application/env_name`. `database.copy_from` applies at create only |
 | `quant_volume` | `Volume` | `application/environment/volume_id` |
 | `quant_cron_job` | `CronJob` | `application/environment/cron_name` |
 

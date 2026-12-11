@@ -310,6 +310,11 @@ fails or is replaced.
 - **Database and filesystem sync:** dashboard **Sync** on the **target** environment, the sync API,
   or the sync action. Syncs that involve production need the `trigger_prod_sync` permission. Back
   up the target first; a sync overwrites it.
+- **Copy a database into a new environment:** add `"database": {"copyFrom": {"sourceEnvironment":
+  "production"}}` to the environment create body (API 4.38.0 or later; Terraform `database.copy_from`
+  on `quant_environment`). The copy is a database sync that starts when the new database exists, so
+  it needs `trigger_sync` (and `trigger_prod_sync` when the new environment is production). It
+  applies at create only.
 
 API calls for all of these: [references/api.md](references/api.md).
 

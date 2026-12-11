@@ -14,8 +14,8 @@ For the platform overview, load `quant-platform`.
 
 Both platforms: QuantCDN (`https://dashboard.quantcdn.io`) and QuantGov (`https://dash.quantgov.cloud`).
 Identify the platform by the dashboard URL only; ask the customer if you do not know it. Checked
-2026-10 against Terraform `quantcdn/quant` v5.15.2 (validated with `terraform validate`) and
-`@quantcdn/pulumi-quant` 5.15.2 (type-checked with `tsc`).
+2026-12 against Terraform `quantcdn/quant` v5.24.0 (validated with `terraform validate`) and
+`@quantcdn/pulumi-quant` 5.24.0 (type-checked with `tsc`).
 
 | | QuantCDN (public) | QuantGov |
 |---|---|---|
@@ -34,7 +34,7 @@ terraform {
   required_providers {
     quant = {
       source  = "quantcdn/quant"
-      version = "~> 5.15"
+      version = "~> 5.24"
     }
   }
 }
@@ -122,7 +122,10 @@ Terraform name, Pulumi class (`quant.<Class>`), and every import ID: [references
 | Quant Cloud | `quant_application`, `quant_application_database` (v5.23.0+; Aurora Serverless sizing v5.25.0+), `quant_environment`, `quant_volume`, `quant_cron_job` |
 | AI | `quant_ai_agent`, `quant_ai_agent_overlay`, `quant_ai_auto_mode` (v5.20.0+), `quant_ai_custom_tool`, `quant_ai_governance`, `quant_ai_skill`, `quant_ai_vector_collection`, `quant_ai_vector_document`, `quant_slack_bot`. Arguments and models: `quant-ai` |
 
-Rule fields and behaviour (order, URL patterns, `$*`, WAF modes) are in `quant-rules-and-routing`.
+Rule fields and behaviour (order, URL patterns, `$*`, WAF modes, `schedule`, verified bots) are in
+`quant-rules-and-routing`. From v5.24.0 every `quant_rule_*` takes an optional `schedule` block, and
+`quant_rule_bot_challenge` takes `robot_challenge_verified_bots`. Removing the `schedule` block from the
+configuration clears the schedule on the next apply (a PATCH without the field keeps it).
 Compose definitions for `quant_application` are in `quant-cloud-apps`. Rules are evaluated in `weight`
 order and the default weight is 0, so set `weight` on each rule when the order matters.
 
@@ -146,6 +149,7 @@ adopt a resource: a deleted domain or project loses its configuration and conten
 | `quant_kv_store` | `project/store_id` | KV stores page |
 | `quant_kv_item` | `project/store_id/key` | Store contents |
 | `quant_application` | application name | Cloud dashboard |
+| `quant_application_database` | `organisation/application`, or `application` | Fails if the application has no database |
 | `quant_environment` | `application/env_name` | Cloud dashboard |
 | `quant_volume` | `application/environment/volume_id` | Environment volumes |
 | `quant_cron_job` | `application/environment/cron_name` | Environment cron jobs |
@@ -154,6 +158,30 @@ adopt a resource: a deleted domain or project loses its configuration and conten
 The rule UUID must be a real UUID (version 1 to 5), otherwise import fails with "invalid UUID format".
 List calls: `{dashboard}/api/v2/organizations/{org}/projects/{project}/rules` with
 `Authorization: Bearer <token>`.
+
+## Quant Cloud values used only at create
+
+Some Quant Cloud arguments apply only when the resource is created. The API does not return them, so
+the state keeps the configured value. A later change is stored in state and changes nothing on the
+platform. From v5.24.0, the plan shows a warning for a change on `quant_application`.
+
+| Argument | What to use for a later change |
+|---|---|
+| `quant_application` `compose_definition` | `quant_environment` `compose_definition`, or a deploy (see `quant-cloud-apps`) |
+| `quant_application` `database` | `quant_application_database` (`instance_class`, `storage_gb`, `multi_az`; for Aurora Serverless, `min_acu`, `max_acu`, `seconds_until_auto_pause` from v5.25.0) |
+| `quant_environment` `database.copy_from` | A database sync (dashboard **Sync**, or the sync API) |
+
+- `database.copy_from` on `quant_environment` (`source_environment`, optional base64 `mtk_config`)
+  copies another environment's database into the new one. The copy is a database sync that starts
+  when the new database exists. The token needs the `trigger_sync` permission, and `trigger_prod_sync`
+  when the new environment is production.
+- `quant_application_database` adopts the application's active database. Destroy removes it from state
+  only; the database is never deleted. Storage grows only, by at least 10 %. A change of
+  `instance_class` with `apply_immediately = true` (the default) restarts the database now, so it has
+  a short outage; set `apply_immediately = false` to wait for the maintenance window.
+- Before v5.24.0, a refresh lost `compose_definition`, `database`, `min_capacity` and `max_capacity`,
+  so every plan showed an update on `quant_application`, or apply failed with "Provider produced
+  inconsistent result after apply". Upgrade to fix it.
 
 ## Drift
 
@@ -269,7 +297,7 @@ new quant.Application("app", {
 | "Missing QuantCDN API bearer token" or "organization" | No `bearer`/`organization` argument and no `QUANTCDN_*` variable in the shell or CI job | Export `QUANTCDN_API_TOKEN` and `QUANTCDN_ORGANIZATION` |
 | 401 or 403 on every call | Token from the other platform, a project `Quant-Token`, or a token without permission | Create a dashboard API token on the platform that `base_url` points at |
 | Calls reach the wrong platform | `base_url` unset (default is the public dashboard) | Set `base_url` / `quant:baseUrl` for gov |
-| "does not support resource type `quant_application`" (or kv, environment...) | Old version pinned (for example `~> 1.0`), or a local development build overrides the registry provider | Use `~> 5.15`, run `terraform init -upgrade`, remove `dev_overrides` from the CLI config |
+| "does not support resource type `quant_application`" (or kv, environment...) | Old version pinned (for example `~> 1.0`), or a local development build overrides the registry provider | Use `~> 5.24`, run `terraform init -upgrade`, remove `dev_overrides` from the CLI config |
 | "Invalid import ID": "the ID must follow the pattern project/uuid" | Wrong number of parts, or a name where the UUID/ID is needed | Use the ID table; rule IDs are `project/uuid`, domain IDs `project/numeric_id` |
 | "Provider returned invalid result object after apply" | Provider bug: a computed attribute stayed unknown | See the section above |
 | Plan shows changes after a dashboard edit | Drift on a managed resource | Copy the value into the config, or stop managing it in Terraform; never both |
@@ -287,5 +315,5 @@ new quant.Application("app", {
 - Related skills: `quant-platform`, `quant-rules-and-routing`, `quant-domains-cache-purge`,
   `quant-cloud-apps`, `quant-edge-functions-and-kv`, `quant-ci-github-actions` (run Terraform in CI), `quant-ai`
 
-<!-- checked against tf:quantcdn/quant 5.15.2 -->
-<!-- checked against npm:@quantcdn/pulumi-quant 5.15.2 -->
+<!-- checked against tf:quantcdn/quant 5.24.0 -->
+<!-- checked against npm:@quantcdn/pulumi-quant 5.24.0 -->

@@ -109,7 +109,7 @@ refused whole (400). Terraform and Pulumi: the `metadata` argument of `quant_app
 |---|---|
 | List (with running and desired counts) | `GET $BASE/organizations/$ORG/applications/$APP/environments` |
 | Get one, with runtime details | `GET $E` |
-| Create (clone config) | `POST .../environments` with `envName`, `cloneConfigurationFrom`, optional `minCapacity`, `maxCapacity`, `singleTaskOnly`, `startupGracePeriodSeconds`, `composeDefinition`, `imageSuffix` |
+| Create (clone config) | `POST .../environments` with `envName`, `cloneConfigurationFrom`, optional `minCapacity`, `maxCapacity`, `singleTaskOnly`, `startupGracePeriodSeconds`, `composeDefinition`, `imageSuffix`, `database.copyFrom` (`sourceEnvironment`, optional base64 `mtkConfig`: copies that environment's database in with a sync) |
 | Replace the compose definition (redeploys) | `PUT $E` |
 | Change top-level fields only (CPU, memory, capacity) | `PATCH $E/compose` |
 | Read the compose definition | `GET $E/compose` |
