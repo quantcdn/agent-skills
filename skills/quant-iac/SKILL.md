@@ -119,7 +119,7 @@ Terraform name, Pulumi class (`quant.<Class>`), and every import ID: [references
 | Crawler | `quant_crawler`, `quant_crawler_schedule` |
 | Rules | `quant_rule_redirect`, `quant_rule_proxy`, `quant_rule_headers`, `quant_rule_auth` (basic auth), `quant_rule_custom_response`, `quant_rule_serve_static`, `quant_rule_function`, `quant_rule_content_filter`, `quant_rule_bot_challenge` |
 | KV | `quant_kv_store` (`format`), `quant_kv_item`, `quant_kv_index`, `quant_kv_ledger`; data sources `quant_kv_ledger`, `quant_kv_ledger_public_key` |
-| Quant Cloud | `quant_application`, `quant_application_database` (database size), `quant_environment`, `quant_volume`, `quant_cron_job` |
+| Quant Cloud | `quant_application`, `quant_application_database` (v5.23.0+; Aurora Serverless sizing v5.25.0+), `quant_environment`, `quant_volume`, `quant_cron_job` |
 | AI | `quant_ai_agent`, `quant_ai_agent_overlay`, `quant_ai_auto_mode` (v5.20.0+), `quant_ai_custom_tool`, `quant_ai_governance`, `quant_ai_skill`, `quant_ai_vector_collection`, `quant_ai_vector_document`, `quant_slack_bot`. Arguments and models: `quant-ai` |
 
 Rule fields and behaviour (order, URL patterns, `$*`, WAF modes, `schedule`, verified bots) are in
@@ -168,7 +168,7 @@ platform. From v5.24.0, the plan shows a warning for a change on `quant_applicat
 | Argument | What to use for a later change |
 |---|---|
 | `quant_application` `compose_definition` | `quant_environment` `compose_definition`, or a deploy (see `quant-cloud-apps`) |
-| `quant_application` `database` | `quant_application_database` (`instance_class`, `storage_gb`, `multi_az`) |
+| `quant_application` `database` | `quant_application_database` (`instance_class`, `storage_gb`, `multi_az`; for Aurora Serverless, `min_acu`, `max_acu`, `seconds_until_auto_pause` from v5.25.0) |
 | `quant_environment` `database.copy_from` | A database sync (dashboard **Sync**, or the sync API) |
 
 - `database.copy_from` on `quant_environment` (`source_environment`, optional base64 `mtk_config`)

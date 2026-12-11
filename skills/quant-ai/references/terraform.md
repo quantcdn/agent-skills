@@ -1,7 +1,8 @@
 # Quant AI with Terraform
 
 Provider setup, versions, Pulumi names and import IDs are in `quant-iac`. This file shows the AI
-resources together. Checked against `quantcdn/quant` v5.19.1 (validated with `terraform validate`).
+resources together. Checked against `quantcdn/quant` v5.19.1 (validated with `terraform validate`);
+`response_format` needs v5.25.0 or later.
 
 ## Resources
 
@@ -77,6 +78,22 @@ resource "quant_ai_agent" "support" {
   ]
 }
 
+# An agent for orchestration runs: each item gets a structured result (v5.25.0 or later).
+resource "quant_ai_agent" "classifier" {
+  name          = "Ticket classifier"
+  description   = "Scores each ticket in an orchestration run."
+  model_id      = var.chat_model_id
+  system_prompt = "Classify the ticket and score its urgency."
+  response_format = jsonencode({
+    type = "json"
+    jsonSchema = {
+      type       = "object"
+      required   = ["category", "urgency"]
+      properties = { category = { type = "string" }, urgency = { type = "number" } }
+    }
+  })
+}
+
 resource "quant_ai_agent_overlay" "platform" {
   agent_id             = var.platform_agent_id  # from GET /agents: an agent with isGlobal true
   system_prompt_append = "Follow the team's Go style guide."
@@ -111,6 +128,9 @@ Notes:
 - On `quant_ai_agent` and `quant_ai_agent_overlay`, an attribute that you remove from the
   configuration keeps its stored value. To clear a list, set it to `[]`. `mcp_servers = []`
   removes every attachment.
+- `response_format` on `quant_ai_agent` is a JSON string: use `jsonencode(...)`. The type must
+  be `"json"`, and unknown keys are refused. Unlike the other attributes, removing it from the
+  configuration removes the format from the agent. Key order and spacing make no diff.
 - In `mcp_servers`, `server` is a registered server name. Leave out `tools` to allow every tool
   the server allows; `tools = []` allows none.
 - If someone changes `mcp_servers` or `filter_policies` in the dashboard, the next plan shows

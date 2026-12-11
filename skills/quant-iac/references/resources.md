@@ -55,7 +55,7 @@ The organisation comes from the provider configuration.
 | Terraform | Pulumi class | Import ID |
 |---|---|---|
 | `quant_application` | `Application` | application name. `metadata` (map of labels) is replaced as a whole on update; `metadata_available` is read-only. `compose_definition` and `database` apply at create only |
-| `quant_application_database` | `ApplicationDatabase` | `organisation/application`, or `application`. Size of the active database; destroy only removes it from state |
+| `quant_application_database` | `ApplicationDatabase` | `organisation/application` or `application`. Sizes the active database: `instance_class`, `storage_gb`, `multi_az` for an RDS instance, or `min_acu`, `max_acu`, `seconds_until_auto_pause` for an Aurora Serverless cluster (v5.25.0 or later). The other class's fields stay unset, and setting one fails the plan. Destroy never deletes the database |
 | `quant_environment` | `Environment` | `application/env_name`. `database.copy_from` applies at create only |
 | `quant_volume` | `Volume` | `application/environment/volume_id` |
 | `quant_cron_job` | `CronJob` | `application/environment/cron_name` |
