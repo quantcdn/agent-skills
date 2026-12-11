@@ -28,7 +28,7 @@ Work through the list in this order. Each item links to its section.
 5. [Security headers](#security-headers) on the project.
 6. [Content Security Policy](#content-security-policy) with **Security** > **CSP**.
 7. [Editorial and preview hosts](#editorial-and-preview-hosts): password, 2FA, Origin Protection.
-8. [Tokens](#tokens): no tokens in git; rotate after any exposure.
+8. [Tokens](#tokens): no tokens in git; rotate after any exposure; optionally revoke unused API tokens.
 9. A [break-glass runbook](#break-glass-runbook), written and tested before you need it.
 
 ## Static first
@@ -154,6 +154,17 @@ A CMS that publishes to a static site still runs code, so protect its host:
 
 - Do not commit `quant.json` or any token to git. Use CI secrets and environment variables.
 - Use a dashboard API token scoped to the organisations it needs.
+- Optionally revoke unused API tokens. An organisation owner opens **Team** in the dashboard,
+  turns on **Revoke unused API tokens** and chooses 60, 90, 120 or 180 days. It is off by default.
+  - A member's API token that can reach the organisation is revoked if nobody uses it for that
+    period. The whole token stops working, also for its other organisations. If a token is in
+    several organisations that use this setting, the shortest period applies.
+  - The token owner gets warning emails 14 and 3 days before. Any API request with the token
+    restarts the count.
+  - A request with a revoked token returns 401 with `error_code` `token_revoked`. The owner can
+    regenerate the token from their profile for 30 days; after that it is deleted.
+  - For a CI pipeline that runs rarely, choose a long period, or schedule a job that makes one API
+    request with the token.
 - Rotate a static project's content token after any exposure: dashboard, the project, **Project
   Integration**, **Token**, **Rotate token**. Choose when the old token expires (after 24 hours,
   after 7 days, or now). A linked GitHub repository gets the new token automatically. Update every
