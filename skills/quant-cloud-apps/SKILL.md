@@ -376,7 +376,7 @@ API calls for all of these: [references/api.md](references/api.md).
 - Start-up scripts: https://docs.quantcdn.io/cloud/12-deployment-hooks/01-post-deployment-scripts/
 - Managed cache: https://docs.quantcdn.io/cloud/13-managed-cache/01-managed-valkey-cache/
 - Backups and sync: https://docs.quantcdn.io/cloud/03-environment-management/08-managing-backups/
-- Application database (types, resize, provision, promote): https://docs.quantcdn.io/cloud/02-application-management/05-managing-the-application-database/
+- Application database (types, resize, provision, promote): https://docs.quantcdn.io/cloud/02-application-management/05-managing-the-database/
 - Base images: https://docs.quantcdn.io/cloud/01-introduction-to-quant-cloud/06-quant-base-images/
   (source: https://github.com/quantcdn-templates/app-node, https://github.com/quantcdn-templates/app-apache-php)
 - Related skills: `quant-security-best-practice` (Origin Protection, WAF, hardening), `quant-platform`, `qc-cli` (logs, exec, ssh, backups), `quant-templates` (choose or
