@@ -78,7 +78,8 @@ one project (`projects:read`, `rules:read`, `rules:write`) and expires after 365
 The wizard also sets up what the template needs:
 
 - **Apps:** it pre-selects a managed database when `docker-compose.yml` has a database service
-  (`image: mysql`, `postgres` or `mariadb`); the engine follows that service, default MySQL. It
+  (`image: mysql`, `postgres` or `mariadb`); the engine follows that service, default MySQL. The
+  wizard creates a Standard (RDS) database; for a Serverless one, use **Manual setup** or the API. It
   generates the `secrets` from `quant/meta.json` on the `production` environment.
 - **Static:** it creates the KV stores and applies `project_settings` from `quant/meta.json`.
 - **Gov static:** it sets `QUANT_ENDPOINT` and adds `endpoint: ${{ vars.QUANT_ENDPOINT }}` to the
@@ -96,7 +97,8 @@ Use this when you fork or copy a template on GitHub instead of using the wizard.
 1. **Create the target first:** a Quant project (static) or a Quant Cloud application (app). The
    workflow's actions create environments, not the application. For an app
    that needs a database, create the application with a managed database (dashboard toggle, or
-   `"database": {"engine": "mysql"}` in the API body; see `quant-cloud-apps`).
+   `"database": {"engine": "mysql"}` in the API body; add `"class": "aurora-serverless"` for a
+   Serverless database; see `quant-cloud-apps`).
 2. Add the secrets and variables from the table above. Set `QUANT_APPLICATION` to your application
    name; without it the app workflow uses the repository name. On gov set `QUANT_BASE_URL` to
    `https://dash.quantgov.cloud/api/v3` (apps) and add `endpoint: https://api.quantgov.cloud/v1` to the
@@ -271,7 +273,7 @@ password.
 | Copied app workflow fails at the environment step | The Quant Cloud application does not exist yet, or `QUANT_APPLICATION` names another one | Create the application first; set `QUANT_APPLICATION` |
 | Workflow fails at init: organisation not found or no registry credentials, on gov | `QUANT_BASE_URL` not set, so it calls the public dashboard | Variable `QUANT_BASE_URL` = `https://dash.quantgov.cloud/api/v3` |
 | Static deploy 401/403 on gov | No `endpoint` on deploy and purge | `endpoint: https://api.quantgov.cloud/v1` (or `vars.QUANT_ENDPOINT`) |
-| App has no `DB_*` variables | Copied by hand, or the compose file has no database service, so the wizard did not pre-select one | Add a managed database to the application (dashboard or API) |
+| App has no `DB_*` variables | Copied by hand, or the compose file has no database service, so the wizard did not pre-select one | The dashboard cannot add a database to an existing app. Create the application again with a managed database |
 | `PAYLOAD_SECRET` (or another declared secret) missing | Copied by hand; `secrets` are generated only by the wizard | Set the secret on the environment, then redeploy |
 | Edge template: `Access to KV store ... is not allowed` | Copied by hand; store not created or not linked | Create the store, link it to the project, seed values |
 | Edge template: rules never appear | No `QUANT_API_TOKEN` / `QUANT_BASE_URL`, so the workflow skips `rules` | Add a project-scoped token (`projects:read`, `rules:read`, `rules:write`) and `{dashboard}/api/v2` |
