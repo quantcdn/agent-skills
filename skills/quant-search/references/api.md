@@ -102,8 +102,9 @@ cursor=""; first=1
 : > queries.csv
 while :; do
   url="$BASE?$Q"; [ -n "$cursor" ] && url="$url&cursor=$cursor"
-  curl -sSf -D headers.txt -H "Authorization: Bearer $QUANT_API_KEY" "$url" -o page.csv \
-    || { echo "export failed: shorten the range or check the token" >&2; break; }
+  if ! curl -sS --fail-with-body -D headers.txt -H "Authorization: Bearer $QUANT_API_KEY" "$url" -o page.csv; then
+    cat page.csv >&2; rm -f queries.csv; exit 1   # page.csv holds the reason, e.g. a range older than the site keeps
+  fi
   if [ $first = 1 ]; then cat page.csv >> queries.csv; first=0; else tail -n +2 page.csv >> queries.csv; fi
   cursor=$(grep -i '^x-next-cursor:' headers.txt | cut -d' ' -f2 | tr -d '\r')
   [ -z "$cursor" ] && break
