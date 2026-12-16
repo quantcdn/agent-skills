@@ -1,6 +1,6 @@
 ---
 name: quant-search
-description: Use when adding site search to a project on QuantCDN or QuantGov or debugging it - enabling Search or AI Search, how pages get into the index (content changes, a crawler with "AI Search Integration", `quant search index`, `quantcdn/search-action`, the Search API `/search`, `search_record` in a content push), removing or re-indexing pages, facets and filters, dashboard search pages, the embeddable chat widget, modal and search page scripts (`widget.js`, `search-page.js`, `data-site-id`), the AI Search settings (public access, allowed domains, Display URL, rate limits), the AI Search public and management APIs, AI answers and what they cost. Also use for "nothing is indexed", "stale or deleted pages still in results", "results link to the wrong domain", widget calls returning 403, and the search-action `endpoint` on gov. Not for the crawler as a cache or static-copy tool (`quant-domains-cache-purge`) or AI services in general (`quant-ai`).
+description: Use when adding site search to a project on QuantCDN or QuantGov or debugging it - enabling Search or AI Search, how pages get into the index (content changes, a crawler with "AI Search Integration", `quant search index`, `quantcdn/search-action`, the Search API `/search`, `search_record` in a content push), removing or re-indexing pages, facets and filters, dashboard search pages, the embeddable chat widget, modal and search page scripts (`widget.js`, `search-page.js`, `data-site-id`), the AI Search settings (public access, allowed domains, Display URL, rate limits), query analytics and its CSV export, the AI Search public and management APIs, AI answers and what they cost. Also use for "nothing is indexed", "stale or deleted pages still in results", "results link to the wrong domain", widget calls returning 403, and the search-action `endpoint` on gov. Not for the crawler as a cache or static-copy tool (`quant-domains-cache-purge`) or AI services in general (`quant-ai`).
 ---
 
 # Site search on Quant
@@ -204,7 +204,8 @@ Public access lets anyone on the allowed domains use AI answers, which are bille
 Public API (needs public access on; host from the dashboard):
 `GET https://EMBED-HOST/v1/public/sites/{siteId}/search?q=your+query` and
 `POST .../chat` with `{"message": "..."}`. Management API (dashboard API token as Bearer, `/api/v3`):
-status, enable, disable, settings, pages, search, chat, crawls, usage, top queries. Parameters and
+status, enable, disable, settings, pages, search, chat, crawls, usage, top queries, query analytics
+export (raw rows or counts by query, JSON or CSV; kept 90 days unless Quant sets 365). Parameters and
 limits: [references/api.md](references/api.md). A semantic search body is `{"query": "...", "limit": 10}`
 with `limit` at most 50.
 
@@ -230,6 +231,8 @@ snippets from `dash.quantgov.cloud`, and AI answers come from Australian-residen
 | Facets not shown on the search page | Attribute not declared filterable | `POST /search/facet`, then pick the facet in the page |
 | Filter shows too much or nothing | Field missing from the records, or a typo in the value | Check the field name on the records and the search preview |
 | Cost higher than expected | Frequent crawls or many AI answers | Lower the crawl frequency; limit with rate limits and allowed domains |
+| `usage`, `top-queries` or the analytics export returns 400 for an older range | The site keeps query analytics for 90 days | Ask for a shorter range; for a year of history, ask Quant support to set 365 days (rows written before the change still expire at 90 days unless Quant extends them) |
+| Exported queries show `Hidden query #...` or `query: null` | Query text retention is `hash` (or the org default is hash) | Expected: the text is not kept. Set `store` only if your privacy rules allow it; it applies to new queries |
 
 ## Further reading
 

@@ -51,15 +51,16 @@ belongs to one platform. Dashboard hosts: `https://dashboard.quantcdn.io`, `http
 | `GET /ai-search` | Status: enabled, `siteId`, `pageCount`, `baseUrl`, `status` |
 | `POST /ai-search/enable` | Enable. Optional body `baseUrl` (default: the project domain), `crawlerConfig`. 400 if the project has no domain and no `baseUrl`; 409 if already enabled |
 | `POST /ai-search/disable` | Disable. **Deletes the index** |
-| `GET`, `PUT /ai-search/settings` | Public access (`enabled`, `allowedDomains`, `searchEnabled`, `chatEnabled`, `anonymousSessions`, `sessionTTLMinutes`) and `rateLimits` (`searchPerMinute`, `chatPerMinute`, `perIpPerMinute`). Body keys `publicAccess`, `rateLimits` |
+| `GET`, `PUT /ai-search/settings` | Public access (`enabled`, `allowedDomains`, `searchEnabled`, `chatEnabled`, `anonymousSessions`, `sessionTTLMinutes`) and `rateLimits` (`searchPerMinute`, `chatPerMinute`, `perIpPerMinute`). Body keys `publicAccess`, `rateLimits`, `queryTextRetention` (`default`, `store`, `hash`, `none`). `GET` also returns `queryAnalyticsRetentionDays` (90 or 365), read-only |
 | `GET /ai-search/pages` | List indexed pages. Query: `limit` (max 200), `cursor` (from the previous response), `search` (URL filter) |
 | `POST /ai-search/pages` | Ingest pages. Body `{"pages":[{"url","title","content", "summary","tags","topics","contentType","fetchedAt","preProcessed"}]}`; `url`, `title`, `content` required (content up to 500 KB per page); at most 50 pages per call; optional `jobId` |
 | `DELETE /ai-search/pages` | Body `{"urls":[...]}` and/or `{"patterns":[...]}` |
 | `DELETE /ai-search/index` | Purge the whole index |
 | `POST /ai-search/search` | Semantic search. Body `query` (required), `limit` (max 50), `minScore` |
 | `POST /ai-search/chat` | Answer with sources. Body `message` (required), `sessionId`, `contextUrl`, `maxContextChunks` (max 20) |
-| `GET /ai-search/usage?range=30d` | Usage |
-| `GET /ai-search/top-queries?range=30d&limit=` | Popular queries (limit max 100) |
+| `GET /ai-search/usage?range=30d` | Usage. `range` is `<n>d`, from `1d` up to the site's analytics retention; longer returns 400 |
+| `GET /ai-search/top-queries?range=30d&limit=` | Popular queries (limit max 100). Same `range` limit |
+| `GET /ai-search/analytics/queries` | Export query analytics: raw rows by time, or counts by query for one month; JSON or CSV. See "Query analytics" below |
 | `GET`, `POST /ai-search/crawls` | List ingest jobs (`limit` max 50); start a crawl with `{"crawler_uuid": "<uuid>"}` (409 if that crawler is already running) |
 | `GET /ai-search/crawls/{jobId}` and `/pages` | Job status and per-page results (`limit`, `statusCode`, `processingStatus`) |
 
@@ -67,6 +68,47 @@ Settings defaults: public access off, `searchEnabled` true, `chatEnabled` true, 
 true, `sessionTTLMinutes` 30 (5 to 1440), rate limits 100 searches (max 1000), 20 chat messages (max 100),
 30 requests per IP (max 100) per minute. An empty
 `allowedDomains` accepts any domain when public access is on.
+
+### Query analytics
+
+AI Search keeps a row for each search and chat. Two settings decide what is kept:
+
+- `queryTextRetention`: `store` keeps the query text; `hash` keeps a keyed hash only, so top queries
+  and exports show a label such as `Hidden query #ab12cd34` and never the text; `none` keeps no
+  query rows (search and chat counts are still kept). `default` uses the organisation's default.
+- `queryAnalyticsRetentionDays`: how long the rows and the usage counts are kept, 90 days. Quant can
+  set 365 days for a site: ask Quant support. A change applies to rows written after it.
+
+`GET /ai-search/analytics/queries` has two modes:
+
+| Mode | Query | Returns |
+|---|---|---|
+| Raw | `from`, `to` (UTC `YYYY-MM-DD`, both included; default the last 30 days), `cursor`, `format` | One row per search or chat, oldest first: `timestamp`, `type` (`search` or `chat`), `query`, `queryHash`, `resultsCount`, `success`. At most 5,000 rows a page (fewer when rows are large). When more rows remain, JSON has `nextCursor` and CSV has the `X-Next-Cursor` header: send it as `cursor` with the same `from` and `to` |
+| Counts by query | `group=query`, `month=YYYY-MM`, `format` | One entry per query for the month, by count: `query`, `queryHash`, `count`, `zeroResultCount` (searches that found nothing), `firstSeen`, `lastSeen` |
+
+- `format=csv` returns `text/csv`. Raw header: `timestamp,type,query,queryHash,resultsCount,success`.
+  A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a
+  spreadsheet does not run it as a formula.
+- A `from` or `month` older than the site keeps returns 400 with the oldest day it keeps.
+- Under `hash`, a row stored as text before the change shows `query: null`; counts by query put those
+  rows in one entry with `query: null`. Under `none` the export has no rows.
+
+Every page of a raw CSV export, in a shell loop:
+
+```bash
+BASE="https://dashboard.quantcdn.io/api/v3/organisations/$ORG/projects/$PROJECT/ai-search/analytics/queries"
+Q="format=csv&from=2026-11-01&to=2026-11-30"
+cursor=""; first=1
+: > queries.csv
+while :; do
+  url="$BASE?$Q"; [ -n "$cursor" ] && url="$url&cursor=$cursor"
+  curl -sSf -D headers.txt -H "Authorization: Bearer $QUANT_API_KEY" "$url" -o page.csv \
+    || { echo "export failed: shorten the range or check the token" >&2; break; }
+  if [ $first = 1 ]; then cat page.csv >> queries.csv; first=0; else tail -n +2 page.csv >> queries.csv; fi
+  cursor=$(grep -i '^x-next-cursor:' headers.txt | cut -d' ' -f2 | tr -d '\r')
+  [ -z "$cursor" ] && break
+done
+```
 
 ## 3. AI Search public API (browser and server, no token)
 
