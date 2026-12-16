@@ -84,11 +84,12 @@ AI Search keeps a row for each search and chat. Two settings decide what is kept
 | Mode | Query | Returns |
 |---|---|---|
 | Raw | `from`, `to` (UTC `YYYY-MM-DD`, both included; default the last 30 days), `cursor`, `format` | One row per search or chat, oldest first: `timestamp`, `type` (`search` or `chat`), `query`, `queryHash`, `resultsCount`, `success`. At most 5,000 rows a page (fewer when rows are large). When more rows remain, JSON has `nextCursor` and CSV has the `X-Next-Cursor` header: send it as `cursor` with the same `from` and `to` |
-| Counts by query | `group=query`, `month=YYYY-MM`, `format` | One entry per query for the month, by count: `query`, `queryHash`, `count`, `zeroResultCount` (searches that found nothing), `firstSeen`, `lastSeen` |
+| Counts by query | `group=query`, `month=YYYY-MM`, `format` | One entry per query for the month, by count: `query`, `queryHash`, `count`, `zeroResultCount` (searches that found nothing), `firstSeen`, `lastSeen`. At most 10,000 queries (fewer when they are long); `totalQueries` and `truncated` (JSON) or the `X-Total-Queries` header (CSV) show when some are left out |
 
 - `format=csv` returns `text/csv`. Raw header: `timestamp,type,query,queryHash,resultsCount,success`.
-  A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, so a
-  spreadsheet does not run it as a formula.
+  A cell that starts with `=`, `+`, `-` or `@` (also after white space), a tab, a carriage return
+  or a line feed gets a leading `'`, so a spreadsheet does not run it as a formula.
+- Query text longer than 4,096 characters is cut to 4,096.
 - A `from` or `month` older than the site keeps returns 400 with the oldest day it keeps.
 - Under `hash`, a row stored as text before the change shows `query: null`; counts by query put those
   rows in one entry with `query: null`. Under `none` the export has no rows.
