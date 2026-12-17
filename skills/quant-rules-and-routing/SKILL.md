@@ -238,6 +238,22 @@ block) and the rest of a hardening review, load `quant-security-best-practice`.
   proxy rule has the WAF on. **Edge function logs** with **Include WAF hits** also lists each hit.
 - Request bodies of 20 MB or more are passed to the origin without body inspection.
 
+**Blocks that come from how a client sends the request.** These are not attacks, but the WAF blocks
+them in `block` mode:
+
+- **A request body with no `Content-Type` header** gets a 403 from rule 920340 or 920640. Without the
+  header the WAF cannot parse the body, so it does not accept it. Browser forms, `fetch` with a string,
+  `FormData` or `URLSearchParams`, and CMS clients always send the header. Code that sends raw bytes
+  does not: `fetch` or `navigator.sendBeacon` with an `ArrayBuffer`, a typed array or a `Blob` with no
+  type, and Python `requests` with `data=b"..."`. Set a `Content-Type` in that code (for example
+  `application/octet-stream` or `application/json`). If you cannot change the client, add `920340` and
+  `920640` to `allow_rules`.
+- **WordPress block editor saves** (`POST /wp-json/wp/v2/pages/<id>`, `/posts/<id>`) send the page HTML
+  inside JSON. An HTML attribute such as `onerror=` or `onload=` in that content matches an XSS rule
+  (for example 941120), and the editor shows "Updating failed". Read the rule ID from the WAF log and
+  add it to `allow_rules`. To keep the rule for the public site, put a second proxy rule for
+  `/wp-json/wp/v2/*` above the main one, with the same origin and the extra `allow_rules`.
+
 **Rate limits through the API.** Each `thresholds` entry has a `type`: `ip` (`rps`), `header`
 (`rps`, `value` = header name) or `waf_hit_by_ip` (`hits` in `minutes`), plus `cooldown` (seconds) and
 `mode` (`disabled`, `report`, `block` or `bot_challenge`). A PATCH merges entries by `type`: only the
@@ -331,6 +347,8 @@ jq '{url: (.url + ["/promo-2026"] | unique)}' rule.json |
 | "502 Proxy Error" page from Quant | Origin timeout or connection failure; `origin_timeout` set in seconds | `origin_timeout` is milliseconds; fix the origin; custom page at `/_quant502` |
 | WAF enabled but attacks get 200 | Mode is `report` (the default when unset) | Set `waf_config.mode: "block"` after tuning in report mode |
 | WAF blocks real users | False positives | Add the rule ID from `Quant-Waf-Rule` or the WAF log to `allow_rules` |
+| POST from your own JavaScript or script gets 403 (rule 920340 or 920640) | The body has no `Content-Type` header (raw bytes from `fetch`, `sendBeacon` or a script) | Set a `Content-Type` in the client, or allow both rule IDs |
+| WordPress editor shows "Updating failed" (403 on `/wp-json/wp/v2/...`) | An XSS rule matches HTML in the saved content | Allow the rule ID from the WAF log, on the whole proxy rule or on a separate `/wp-json/wp/v2/*` proxy rule |
 | PATCH removed other URLs or countries | List fields are replaced, not appended | GET, merge, PATCH the full list |
 | Removed header still sent after a PATCH | Action settings are merged | Delete and recreate the rule |
 | 409 from the rules API | Concurrent rules change, or a rule managed in code | Retry; change managed rules through `quant rules` |
