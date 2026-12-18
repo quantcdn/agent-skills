@@ -182,6 +182,10 @@ platform. From v5.24.0, the plan shows a warning for a change on `quant_applicat
 - Before v5.24.0, a refresh lost `compose_definition`, `database`, `min_capacity` and `max_capacity`,
   so every plan showed an update on `quant_application`, or apply failed with "Provider produced
   inconsistent result after apply". Upgrade to fix it.
+- From v5.26.0, `quant_application` exports read-only status values: `deployment_status`
+  (`COMPLETED`, `IN_PROGRESS` or `FAILED` for the last rollout), `database_endpoint`, `filesystem_id`,
+  `spot_configuration.strategy`, and per deployment in `deployment_information`: `rollout_state`,
+  `running_count` and `failed_tasks`. `environment_names` is deprecated and always null.
 
 ## Drift
 
