@@ -322,13 +322,23 @@ fails or is replaced.
   on the same storage as the site.
 - **Database and filesystem sync:** dashboard **Sync** on the **target** environment, the sync API,
   or the sync action. Syncs that involve production need the `trigger_prod_sync` permission. Back
-  up the target first; a sync overwrites it.
+  up the target first; a sync overwrites it. On MySQL, the scheduled events a sync copies arrive
+  **disabled**, and the copied views, triggers, routines and events run as the target
+  environment's database user. Enable an event on the target yourself if it must run there. On
+  Postgres, materialized views are refreshed from the copied tables.
+- **Restore:** a restore of another environment's backup also disables the events it loads. A
+  restore of the environment's own backup keeps each event's status. If the backup does not load,
+  the database goes back to how it was before the restore.
 - **Copy a database into a new environment:** add `"database": {"copyFrom": {"sourceEnvironment":
   "production"}}` to the environment create body (API 4.38.0 or later; Terraform `database.copy_from`
   on `quant_environment`). The copy is a database sync that starts when the new database exists, so
   it needs `trigger_sync` (and `trigger_prod_sync` when the new environment is production). It
   applies at create only. Dashboard: **Copy database from** on the environment create form (needs
   `trigger_sync`; the form never copies into `production`).
+  With a base64 `mtkConfig` (MySQL only), the copy masks data as it goes. If the config cannot be
+  applied as written, the copy fails with a message that names the problem, and the new database
+  stays empty. For example, a table with an `INVISIBLE` column must be under `nodata` or `ignore`,
+  because masking would lose that column's values.
 
 API calls for all of these: [references/api.md](references/api.md).
 
