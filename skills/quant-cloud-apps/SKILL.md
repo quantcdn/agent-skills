@@ -335,6 +335,10 @@ fails or is replaced.
   it needs `trigger_sync` (and `trigger_prod_sync` when the new environment is production). It
   applies at create only. Dashboard: **Copy database from** on the environment create form (needs
   `trigger_sync`; the form never copies into `production`).
+  With a base64 `mtkConfig` (MySQL only), the copy masks data as it goes. If the config cannot be
+  applied as written, the copy fails with a message that names the problem, and the new database
+  stays empty. For example, a table with an `INVISIBLE` column must be under `nodata` or `ignore`,
+  because masking would lose that column's values.
 
 API calls for all of these: [references/api.md](references/api.md).
 
