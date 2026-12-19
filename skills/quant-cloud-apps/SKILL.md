@@ -171,7 +171,9 @@ process that writes to volumes as UID 1000.
 - **Managed MySQL or Postgres** is chosen when you create the app: the dashboard toggle, or in the API
   body `"database": {"engine": "mysql"}` (or `"postgres"`). It must be an object under the key
   `database`; other shapes do not create a database. The app gets one database server; each
-  environment gets its own database and user on it. Deleting an environment does not drop its database.
+  environment gets its own database and user on it. Deleting an environment keeps its database and
+  data, but locks its database user (MySQL events in that database are disabled): old credentials stop
+  working. A new environment with the same name gets a new user and the kept database.
 - **Two database types, chosen at create only** (no move between them later; the dashboard cannot add a
   database to an app created without one):
   - **Standard (RDS)**, the default: a fixed-size instance that runs all the time (`instanceClass`,
