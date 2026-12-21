@@ -1,6 +1,6 @@
 ---
 name: quant-rules-and-routing
-description: Use when writing, ordering or debugging project rules on a QuantCDN or QuantGov project - redirects, proxies to an origin, custom response headers, basic auth, custom responses, serve static content, edge function, auth and content filter rules, bot challenge, error pages and the WAF on a proxy rule. Covers how a request is matched (first match wins, which actions end processing, path-only case-insensitive URL patterns, `*`, `$*` vs `$1`, mode fields such as `country` that make a list count), proxy settings (`cache_lifetime`, `origin_timeout`, `only_proxy_404`, the Quant "502 Proxy Error" page), WAF modes, bot challenge scoping and verified-bot policy, rule schedules (`schedule`, a timed switch to the static copy), managing rules from the dashboard, the rules API, `quant rules`/deploy-action and Terraform/Pulumi, and testing a change (propagation, cache-busting). Also use when a rule "never matches", a redirect does not fire, Australians get a bot challenge, or the WAF does not block.
+description: Use when writing, ordering or debugging project rules on a QuantCDN or QuantGov project - redirects, proxies to an origin, custom response headers, basic auth, custom responses, serve static content, edge function, auth and content filter rules, bot challenge, error pages and the WAF on a proxy rule. Covers how a request is matched (first match wins, which actions end processing, path-only case-insensitive URL patterns, `*`, `$*` vs `$1`, mode fields such as `country` that make a list count), proxy settings (`cache_lifetime`, `origin_timeout`, `only_proxy_404`, the Quant "502 Proxy Error" page), WAF modes, bot challenge scoping, verified-bot policy and challenge page branding, rule schedules (`schedule`, a timed switch to the static copy), the dashboard, the rules API, `quant rules`/deploy-action and Terraform/Pulumi, and testing a change (propagation, cache-busting). Also use when a rule "never matches", a redirect does not fire, Australians get a bot challenge, or the WAF does not block.
 ---
 
 # Rules and routing on Quant
@@ -165,6 +165,58 @@ request that only claims to be a crawler is challenged like any other visitor. T
 in each category is in [references/rule-types.md](references/rule-types.md#verified-bots).
 Terraform and Pulumi set it with `robot_challenge_verified_bots` on `quant_rule_bot_challenge`
 (provider v5.24.0 or later); a category left out of the block is `allow`.
+
+### Challenge page branding
+
+The full-page challenge can carry the organisation's look. Set it once for the organisation, and
+every project uses it. A project can override any field. Branding changes only how the page looks:
+which requests get challenged still comes from the bot challenge rules.
+
+- Dashboard: the organisation **Challenge page** page (needs the Manage team permission), and the
+  **Challenge page** card in each project's settings. A project field shows the inherited value until
+  you override it; **Reset to organisation** removes the override.
+- API: `{dashboard}/api/v2/organizations/{org}/challenge-branding` for the organisation and
+  `{dashboard}/api/v2/organizations/{org}/projects/{project}/challenge-branding` for a project, with
+  GET, PUT and DELETE. A PUT replaces the whole document. A project GET returns `branding` (the
+  project's own values) and `effective` (what visitors get after the organisation values fill in).
+- Tokens: the organisation routes need an organisation-wide token (not one limited to projects), the
+  Manage team permission, and `projects:write` for PUT and DELETE. The project routes need
+  `projects:read` to read and `projects:write` to change.
+
+```bash
+DASH=https://dashboard.quantcdn.io   # gov: https://dash.quantgov.cloud
+curl -X PUT "$DASH/api/v2/organizations/$ORG/challenge-branding" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"theme":{"heading":"Checking your connection","accent_colour":"#004c97"}}'
+```
+
+Theme fields (all optional): `logo`, `logo_alt`, `accent_colour`, `background_colour`, `title`,
+`heading`, `message`.
+
+- `logo` is a base64 `data:` URI of a PNG, JPEG or WebP image, at most 100 KB. SVG is refused with
+  a **400**.
+- Colours are exactly `#RRGGBB`. The button text is black or white, chosen for contrast with the
+  accent colour.
+- Text fields are plain text: at most 200 characters, `message` at most 500. HTML in them shows as
+  text.
+
+A `template` is your own complete HTML page, used in place of the theme fields. It must be at most
+64 KB and contain `::QUANT_CHALLENGE::` exactly once; Quant puts the challenge there. A template
+without exactly one token is refused, and the standard page shows. Know these limits before you
+write one:
+
+- Scripts in the template do not run, and forms can only post to the same host. The page is for
+  style only.
+- Put images, CSS and fonts inline or on another `https:` host. The challenge blocks requests to the
+  protected site itself, so assets on that site do not load.
+- Style the challenge with your own CSS against the `qc-` classes, for example `qc-challenge`,
+  `qc-heading`, `qc-message`, `qc-button` and `qc-checkbox`. In a template the widget does not take
+  the theme accent colour.
+- A template can redirect visitors (for example with `<meta http-equiv="refresh">`) or hide the
+  challenge, and then nobody passes. Test a template on one project before you set it for the
+  organisation.
+
+A change shows on the live challenge page within about 2 minutes.
 
 ## Proxy rules
 
@@ -342,6 +394,9 @@ jq '{url: (.url + ["/promo-2026"] | unique)}' rule.json |
 | Pages behind a bot challenge drop out of search results, or Google reports "URL is not available to Google" | `robot_challenge_verified_bots.search` is `challenge` or `block` on the rule | Set `search` to `allow`, or narrow the rule's URLs |
 | A link preview or uptime check gets the challenge page | The bot's category is `challenge` on the rule, or the bot is not one Quant verifies (Slackbot, Discordbot, a user-agent string only) | Set the category to `allow`; for an unverified bot, exclude its path from the rule |
 | Visitors are challenged again after they passed | They changed network (new IPv4 address or IPv6 /64), opened another host, or hold a cookie from before the 2026-10 update | Expected. One pass covers one host, project and network |
+| The challenge page still shows the Quant default after a branding save | The change has not reached every region yet, or the project overrides the field | Wait about 2 minutes; check `effective` on the project GET |
+| A branding template shows no logo, fonts or styles | The assets are on the protected site, which the challenge blocks | Inline them, or load them from another `https:` host |
+| Branding PUT returns 400 for the logo | The logo is SVG, over 100 KB, or not a base64 `data:` URI | Use a PNG, JPEG or WebP `data:` URI under 100 KB |
 | Change "not working" right after saving | Propagation, or a cached response | Wait a few minutes; test with `?cb=$RANDOM`; purge |
 | Proxied responses never cached | `cache_lifetime` is `"0"` (no-store), or an IP condition (private) | Empty or `-1` to keep origin headers, or a positive number |
 | "502 Proxy Error" page from Quant | Origin timeout or connection failure; `origin_timeout` set in seconds | `origin_timeout` is milliseconds; fix the origin; custom page at `/_quant502` |
