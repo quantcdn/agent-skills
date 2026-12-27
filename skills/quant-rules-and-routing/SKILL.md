@@ -313,6 +313,13 @@ types you send change, and an empty list changes nothing. To turn one off, send 
 `mode: "disabled"`. `rps`, `hits` and `minutes` are integers of 1 or more; `cooldown` is 0 or more.
 An invalid value returns **400**.
 
+**The WAF hit limit covers the whole project.** A `waf_hit_by_ip` limit counts WAF hits from one IP
+on the rule that has the limit. When the IP goes over `hits` in `minutes`, the cooldown applies to
+that IP on every WAF-enabled rule of the project, not only on that rule. During the cooldown each of
+those rules answers with the limit's `mode`: **429** for `block`, a challenge for `bot_challenge`,
+a log entry only for `report`. Hits on a rule with no limit of its own do not count. If several rules
+have a limit, the one with the lowest `hits` sets the mode of the cooldown on rules without a limit.
+
 ```bash
 BASE=https://dashboard.quantcdn.io/api/v2/organizations/$ORG/projects/$PROJECT   # gov: dash.quantgov.cloud
 curl -s -X PATCH -H "Authorization: Bearer $QUANT_API_TOKEN" -H 'Content-Type: application/json' \
