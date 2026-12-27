@@ -376,8 +376,8 @@ jq '{url: (.url + ["/promo-2026"] | unique)}' rule.json |
 
 3. Or purge the affected paths (`quant-domains-cache-purge`).
 4. Read the headers: `Location` for redirects, `Quant-Waf-Rule` for WAF blocks, `quant-404-proxied` for
-   only-on-404 proxies, a `Set-Cookie: quant_bot_verification` after a passed challenge. Every response
-   has `quant-features: rule-schedule`; when a scheduled rule was evaluated, `quant-rule-schedule` is
+   only-on-404 proxies, a `Set-Cookie: quant_bot_verification` after a passed challenge. When a
+   scheduled rule was evaluated, `quant-rule-schedule` is
    `active` (the rule applied) or `inactive` (it was skipped).
 
 ## Common problems
