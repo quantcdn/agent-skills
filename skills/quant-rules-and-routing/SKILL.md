@@ -305,6 +305,12 @@ them in `block` mode:
   (for example 941120), and the editor shows "Updating failed". Read the rule ID from the WAF log and
   add it to `allow_rules`. To keep the rule for the public site, put a second proxy rule for
   `/wp-json/wp/v2/*` above the main one, with the same origin and the extra `allow_rules`.
+- **A site file whose name looks like a configuration or secret file** gets a 403 from rule 930130,
+  because scanners look for these names in the URL path. Examples: `config.toml`, `config.ini`,
+  `config.txt`, `config.prod.json`, `.docker/`, `.gitignore`, `.env`, `wp-config.` backups and
+  `.sql.*` archives. `config.json` and `config.xml` are not blocked. Rename or move the file if
+  you can. If the site must serve it, add `930130` to `allow_rules`, on a separate proxy rule for
+  that path when you want to keep the check for the rest of the site.
 
 **Rate limits through the API.** Each `thresholds` entry has a `type`: `ip` (`rps`), `header`
 (`rps`, `value` = header name) or `waf_hit_by_ip` (`hits` in `minutes`), plus `cooldown` (seconds) and
@@ -410,6 +416,7 @@ jq '{url: (.url + ["/promo-2026"] | unique)}' rule.json |
 | WAF enabled but attacks get 200 | Mode is `report` (the default when unset) | Set `waf_config.mode: "block"` after tuning in report mode |
 | WAF blocks real users | False positives | Add the rule ID from `Quant-Waf-Rule` or the WAF log to `allow_rules` |
 | POST from your own JavaScript or script gets 403 (rule 920340 or 920640) | The body has no `Content-Type` header (raw bytes from `fetch`, `sendBeacon` or a script) | Set a `Content-Type` in the client, or allow both rule IDs |
+| A file such as `/config.toml` or `/assets/config.prod.json` gets 403 (rule 930130) | The name matches a configuration or secret file that scanners look for | Rename the file, or allow 930130 on a proxy rule for that path |
 | WordPress editor shows "Updating failed" (403 on `/wp-json/wp/v2/...`) | An XSS rule matches HTML in the saved content | Allow the rule ID from the WAF log, on the whole proxy rule or on a separate `/wp-json/wp/v2/*` proxy rule |
 | PATCH removed other URLs or countries | List fields are replaced, not appended | GET, merge, PATCH the full list |
 | Removed header still sent after a PATCH | Action settings are merged | Delete and recreate the rule |
