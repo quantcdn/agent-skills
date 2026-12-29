@@ -1,6 +1,6 @@
 ---
 name: quant-rules-and-routing
-description: Use when writing, ordering or debugging project rules on a QuantCDN or QuantGov project - redirects, proxies to an origin, custom response headers, basic auth, custom responses, serve static content, edge function, auth and content filter rules, bot challenge, error pages and the WAF on a proxy rule. Covers how a request is matched (first match wins, which actions end processing, path-only case-insensitive URL patterns, `*`, `$*` vs `$1`, mode fields such as `country` that make a list count), proxy settings (`cache_lifetime`, `origin_timeout`, `only_proxy_404`, the Quant "502 Proxy Error" page), WAF modes, bot challenge scoping, verified-bot policy and challenge page branding, rule schedules (`schedule`, a timed switch to the static copy), the dashboard, the rules API, `quant rules`/deploy-action and Terraform/Pulumi, and testing a change (propagation, cache-busting). Also use when a rule "never matches", a redirect does not fire, Australians get a bot challenge, or the WAF does not block.
+description: Use when writing, ordering or debugging project rules on a QuantCDN or QuantGov project - redirects, proxies to an origin, custom response headers, basic auth, custom responses, serve static content, edge function, auth and content filter rules, bot challenge, error pages and the WAF on a proxy rule. Covers how a request is matched (first match wins, which actions end processing, path-only case-insensitive URL patterns, `*`, `$*` vs `$1`, mode fields such as `country` that make a list count), proxy settings (`cache_lifetime`, `origin_timeout`, `only_proxy_404`, the Quant "502 Proxy Error" page), WAF modes, bot challenge scoping, form challenge, verified-bot policy and challenge page branding, rule schedules (`schedule`, a timed switch to the static copy), the dashboard, the rules API, `quant rules`/deploy-action and Terraform/Pulumi, and testing a change (propagation, cache-busting). Also use when a rule "never matches", a redirect does not fire, Australians get a bot challenge, or the WAF does not block.
 ---
 
 # Rules and routing on Quant
@@ -16,7 +16,8 @@ Rules behave the same on both. Only the host you call changes. Checked 2026-10-2
 API (`/api/v2`, specification 4.26.0), the edge runtime, `@quantcdn/quant-cli` 7.0.2,
 `quantcdn/deploy-action` v7.0.1 and Terraform `quantcdn/quant` v5.14. Rule schedules checked 2026-11-22
 against specification 4.37.0, and `quant rules` against `@quantcdn/quant-cli` 7.4.0.
-Terraform `schedule` and `robot_challenge_verified_bots` checked 2026-12-11 against v5.24.0.
+Terraform `schedule` and `robot_challenge_verified_bots` checked 2026-12-11 against v5.24.0. Form challenge
+checked 2026-12-28 on both platforms.
 
 | | Public | Gov |
 |---|---|---|
@@ -149,6 +150,47 @@ verification TTL (default 10800 s).
   again. Do not copy the cookie between hosts or clients; it does not work there.
 - Cookies issued before the 2026-10 bot challenge update are not accepted. Visitors who passed
   earlier see the challenge one more time.
+
+### Challenge a form, not the page
+
+A rule with **Protect** set to **Forms on the page** (API `"robot_challenge_mode": "form"`) leaves the
+page open to everyone and checks only what visitors send. Use it for a checkout, login or contact
+form, where a full-page challenge would lose what the visitor typed. No server code or keys are needed.
+
+```bash
+DASH=https://dashboard.quantcdn.io   # gov: https://dash.quantgov.cloud
+curl -X POST "$DASH/api/v2/organizations/$ORG/projects/$PROJECT/rules/bot-challenge" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Checkout form","domain":["any"],"url":["/checkout","/checkout/submit"],
+       "robot_challenge_type":"invisible","robot_challenge_mode":"form"}'
+```
+
+1. List the page that shows the form **and** the URL the form submits to. They are often the same.
+   `/checkout*` does not match `/checkout`, so list both if you need both.
+2. Do not include a URL that other servers post to, such as a payment webhook. A server cannot pass
+   the check and gets a 403.
+3. Purge the page. A copy cached before the rule existed does not have the script.
+
+Quant adds a script to the page, and the script puts a small status row above the submit button of each
+form that uses `method="post"` and submits to the same host. The check runs when the visitor starts to
+use the form, with no click. To choose the position, or for a form built in JavaScript, add
+inside the form `<div data-quant-challenge></div>` (optional `data-theme="light"` or `"dark"`); the row then shows
+only there. `robot_challenge_form_selector` limits the automatic rows to forms that match a CSS selector.
+
+- `GET`, `HEAD` and `OPTIONS` requests are never checked, and the page stays cacheable. Every other
+  method needs a pass, which the visitor holds in the `quant_form_pass` cookie for 10 minutes.
+- Without a pass the answer is a **403**: `{"error":"challenge_required"}` when the request accepts
+  JSON, otherwise a short page that asks the visitor to go back and try again.
+- Page code that sends the form itself can wait for `window.QuantChallenge.ready()` before the request,
+  and call `window.QuantChallenge.renew()` after a 403.
+- A Content-Security-Policy must allow scripts and connections to the site's own host (`'self'`). If
+  the script cannot load, every submission gets the 403.
+- The page needs HTTPS and JavaScript. The text of the row is English, and challenge page branding and
+  the verified-bot policy do not apply.
+- If the application accepts a method override on `GET` (for example `?_method=POST`), turn that off,
+  because the check reads the real request method.
+- The check stops simple scripts, not a bot that drives a real browser. Add a WAF rate limit on the
+  submit URL to control volume.
 
 ### Verified bots on a challenge rule
 
