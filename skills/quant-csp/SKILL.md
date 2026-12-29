@@ -47,14 +47,19 @@ Nothing changes on the site until step 5.
    page and records every script, style, font, image, frame and connection.
 2. **Review sources.** For each domain or inline hash: **Approve domain** / **Approve hash**, or
    **Deny**. The policy allows only approved sources. Read the **Supply chain risk** warning for
-   public CDNs that serve any package.
+   public CDNs that serve any package. A page that shows `data:` images, fonts or media gives a
+   `data:` source for that type. Approve it to allow `data:` there. A site that loads only its own
+   files and no `data:` content has no source to review; select **Continue**.
 3. **Generate.** **Generate policy** builds Version 1 from the approved sources. Read the warnings
    (for example `'unsafe-inline'` is on, or a third-party script origin).
 4. **Validate.** **Validate** loads each enabled page with the draft policy and lists what the
-   policy blocks. Each finding has a fix button (**Approve domain**, **Approve hash**, or
-   **Allow '<keyword>'** with a confirm dialog). An approval can show new violations, so validate
-   again until none remain. **Deploy anyway** continues with open findings; use it only for a
-   report-only deploy.
+   policy blocks. Each finding has a fix button (**Approve domain**, **Approve hash**,
+   **Allow data:** for a blocked `data:` image, font or media, or **Allow '<keyword>'** with a
+   confirm dialog). A `data:` script or style has no fix button: move it to a file. An approval can
+   show new violations, so validate again until none remain. **Continue** stays off until a
+   validation finds no violation, and the wizard stays at this step after a page reload while the
+   last validation has violations. **Deploy anyway** continues with open findings; use it only for
+   a report-only deploy.
 5. **Deploy.** Select **Report-only** ("Browsers report violations and block nothing") or
    **Enforcing** ("Browsers block what the policy does not allow"). **Headers to write** and the
    confirm dialog show the exact headers. Quant writes them to the project and clears the project
