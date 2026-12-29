@@ -204,7 +204,9 @@ passes.
 | Field | Meaning |
 |---|---|
 | `robot_challenge_type` | `invisible` (JavaScript, no interaction) or `checkbox` (used when not `invisible`) |
-| `robot_challenge_verification_ttl` | Seconds a pass is valid. Default 10800 |
+| `robot_challenge_mode` | `page` (default): the visitor passes a challenge page before the content. `form`: the page stays open and only requests other than `GET`, `HEAD` and `OPTIONS` need a pass. See "Challenge a form, not the page" in [SKILL.md](../SKILL.md) |
+| `robot_challenge_form_selector` | For `form`: a CSS selector, at most 200 characters, that limits the automatic rows to matching forms. Null: every POST form that submits to the same host. It does not change which requests need a pass |
+| `robot_challenge_verification_ttl` | Seconds a page pass is valid. Default 10800. A form pass is always 600 |
 | `robot_challenge_challenge_ttl` | Seconds the visitor has to complete a challenge. Default 30 |
 | `robot_challenge_verified_bots` | What each category of verified bot gets on this rule: an object with the keys `search`, `ai_search`, `preview`, `monitor`, `other`, each `allow`, `challenge` or `block`. A key you leave out is `allow` |
 
